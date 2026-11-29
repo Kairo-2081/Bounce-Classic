@@ -245,14 +245,15 @@ menu's **Phone controls** button shows the same guide anytime.
 
 | Touch | Action |
 | --- | --- |
-| ▶ Front | The ball keeps rolling forward |
-| ◀ Back | Switch to rolling backward |
+| ▶ Front | The ball keeps rolling forward; tap it again to stop |
+| ◀ Back | Roll backward; tap it again to stop |
 | ▲ Jump, or a tap anywhere else | Jump |
 | A tap while the screen is frozen | Continue (what `F` does) |
 | A tap on Help, the leaderboard, the guide or the final score screen | Back to the menu, or continue |
 
-The buttons hide again as soon as you press an arrow key. Typing your name for
-the leaderboard still needs a keyboard; on a phone, open the on-screen keyboard.
+The buttons hide again as soon as you press an arrow key. The name screen has its
+own on-screen keyboard, so you can enter your name for the leaderboard by tapping
+too (the leaderboard keeps the top 5 scores).
 
 ## Menus, saving and the leaderboard
 
