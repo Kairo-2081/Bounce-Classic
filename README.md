@@ -114,7 +114,7 @@ OpenGL, which was not available when this README was written.
 </tr>
 <tr>
 <td width="50%" valign="top">
-<img src="./.github/assets/readme/bounce-name-entry.jpg" alt="Name entry background shown after a game over or a finish" width="100%" />
+<img src="./.github/assets/readme/bounce-name-entry.jpg" alt="Name entry screen with the on-screen keyboard, shown after a game over or a finish" width="100%" />
 <p><b>Name entry.</b> The backdrop for typing your name after a game over or a finished run.</p>
 </td>
 <td width="50%" valign="top">
@@ -127,8 +127,9 @@ OpenGL, which was not available when this README was written.
 ## Levels
 
 Each level is one long horizontal map, 10,000 to 13,000 pixels wide, that scrolls past a
-1280-pixel window. The strips below are the level maps from `assets/images/levels/`, scaled
-down to fit. Upper and lower blocks, spikes and spiders are placed from coordinate tables in `iMain.cpp`; the strips are overview art and are not loaded by the code.
+1280-pixel window. The strips below are drawn from the game's own coordinate tables in
+`iMain.cpp` (upper and lower blocks, spikes, spiders and the finish flag), scaled down to fit,
+so they match the levels exactly.
 
 **Level 1**
 
