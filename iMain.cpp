@@ -38,6 +38,10 @@ void Load_spider_sprite();
 void update_saved();
 int save_to_leaderboard(const char *name, int score);
 void Take_name();
+void move_ball(unsigned char key);
+void touch_roll();
+void draw_touch_controls();
+int touch_control_at(int mx, int my);
 
 //Global Variables
 
@@ -58,6 +62,16 @@ int health = 100,y=floor_game;
 int sp_y = 70,direction=1,sp_speed=100,touching_sp=0;
 char leaderboard_lines[5][100];
 int leaderboard_count = 0;
+
+// Touch controls, for playing on a phone or tablet (for example through LiveNiro's Run live).
+// A phone can tap but not hold a key, so the arrows work as toggles: tap > and the ball keeps
+// rolling right until you tap it again or tap <. They appear on the first tap during a level
+// and hide again as soon as a real arrow key is pressed.
+int touch_mode = 0;   // 1 while the on-screen buttons are shown
+int touch_dir = 0;    // -1 rolling left, 1 rolling right, 0 still
+enum { TOUCH_NONE, TOUCH_LEFT, TOUCH_RIGHT, TOUCH_JUMP };
+const int TOUCH_R = 58;                          // button radius
+const int TOUCH_LEFT_X = 95, TOUCH_RIGHT_X = 245, TOUCH_JUMP_X = 1185, TOUCH_Y = 150;
 char player_name[100] = "";
 int name_index = 0;
 int entering_name = 0;
@@ -221,6 +235,7 @@ int main(int argc, char *argv[])
     iSetTimer(500,change_state);
     iSetTimer(200,jump);
     iSetTimer(300,healthReduce);
+    iSetTimer(33,touch_roll);   // about the speed of a held arrow key
     iWindowedMode(1280, 720, "Bounce Classico");
     iStartMainLoop();
     iInitializeSound();
@@ -241,6 +256,7 @@ void iDraw()
     }
     else if(pressed == 2){
         start_game();
+        if (touch_mode) draw_touch_controls();
     }
     else if(pressed == 3){
         load_game();
@@ -335,6 +351,25 @@ void iSpecialKeyPress(unsigned char key)
         iCloseWindow();
         break;
     case GLUT_KEY_RIGHT:
+    case GLUT_KEY_LEFT:
+    case GLUT_KEY_UP:
+        touch_mode = 0;   // a keyboard player: hide the touch buttons
+        touch_dir = 0;
+        move_ball(key);
+        break;
+    default:
+        break;
+    }
+}
+
+/*
+The arrow keys' effect on the ball, shared by the keyboard and the touch buttons.
+*/
+void move_ball(unsigned char key)
+{
+    switch (key)
+    {
+    case GLUT_KEY_RIGHT:
         if(touching_right && freeze_frame){
             v=10;
             x+=v;
@@ -384,6 +419,18 @@ void iMouseClick(int button, int state, int mx, int my)
 {
     if (button == GLUT_LEFT_BUTTON && state == GLUT_DOWN)
     {
+        // Screens that wait for a key also continue with a tap, so they work on a phone.
+        if (pressed == 4 || pressed == 5) { pressed = 1; return; }
+        if (pressed == 2 && level == 3 && scoreIncrease == 0) { c = 1; return; }
+        if (pressed == 2 && !(mx > 560 && mx < 630 && my > 645 && my < 715)) {
+            int b = touch_control_at(mx, my);
+            if (!touch_mode) { touch_mode = 1; if (b == TOUCH_NONE) return; }
+            if (freeze_frame && b != TOUCH_NONE) freeze_frame = 0;   // what 'f' does
+            if (b == TOUCH_LEFT)  touch_dir = (touch_dir == -1) ? 0 : -1;
+            if (b == TOUCH_RIGHT) touch_dir = (touch_dir == 1) ? 0 : 1;
+            if (b == TOUCH_JUMP)  move_ball(GLUT_KEY_UP);
+            return;
+        }
         if(pressed ==1){
             if(mx> 850 && mx < 1150 && my > 595 && my <690) {
                 health = 100;
@@ -417,6 +464,43 @@ void iMouseClick(int button, int state, int mx, int my)
 
     }
 }
+/* Which touch button (if any) is at (mx, my). */
+int touch_control_at(int mx, int my)
+{
+    int xs[] = {TOUCH_LEFT_X, TOUCH_RIGHT_X, TOUCH_JUMP_X};
+    int ids[] = {TOUCH_LEFT, TOUCH_RIGHT, TOUCH_JUMP};
+    for (int i = 0; i < 3; i++) {
+        int dx = mx - xs[i], dy = my - TOUCH_Y;
+        if (dx * dx + dy * dy <= (TOUCH_R + 12) * (TOUCH_R + 12)) return ids[i];
+    }
+    return TOUCH_NONE;
+}
+
+/* Timer: keeps the ball rolling while a touch direction is on, like a held arrow key. */
+void touch_roll()
+{
+    if (pressed != 2 || !touch_mode || touch_dir == 0) return;
+    move_ball(touch_dir > 0 ? GLUT_KEY_RIGHT : GLUT_KEY_LEFT);
+}
+
+void draw_touch_controls()
+{
+    int xs[] = {TOUCH_LEFT_X, TOUCH_RIGHT_X, TOUCH_JUMP_X};
+    int on[] = {touch_dir == -1, touch_dir == 1, 0};
+    for (int i = 0; i < 3; i++) {
+        if (on[i]) iSetTransparentColor(255, 200, 40, 0.75);   // the active direction
+        else       iSetTransparentColor(20, 20, 30, 0.45);
+        iFilledCircle(xs[i], TOUCH_Y, TOUCH_R);
+        iSetTransparentColor(255, 255, 255, 0.9);
+        double x = xs[i], y = TOUCH_Y, a = 24;
+        if (i == 0) { double px[] = {x - a, x + a * 0.7, x + a * 0.7}, py[] = {y, y + a, y - a}; iFilledPolygon(px, py, 3); }
+        if (i == 1) { double px[] = {x + a, x - a * 0.7, x - a * 0.7}, py[] = {y, y + a, y - a}; iFilledPolygon(px, py, 3); }
+        if (i == 2) { double px[] = {x, x - a, x + a}, py[] = {y + a, y - a * 0.7, y - a * 0.7}; iFilledPolygon(px, py, 3); }
+    }
+    iSetColor(255, 255, 255);
+    if (freeze_frame) iText(TOUCH_LEFT_X - 50, TOUCH_Y + TOUCH_R + 18, "Tap a button to continue", GLUT_BITMAP_HELVETICA_18);
+}
+
 /*
 function iMouseMove() is called when the user moves the mouse.
 (mx, my) is the position where the mouse pointer is.
