@@ -497,6 +497,10 @@ void iMouseClick(int button, int state, int mx, int my)
             if(mx> 850 && mx < 1150 && my > 595 && my <690) {
                 health = 100;
                 x = 0;
+                level = 1;            // a new game starts at level 1, not where the last one ended
+                y = floor_game;
+                aa = true;            // and shows the "you finished" screen again at the end
+                freeze_frame = 0;
                 pressed = 2;
                 score= 0;
                 iInitializeSound();
