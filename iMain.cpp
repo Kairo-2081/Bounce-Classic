@@ -46,6 +46,8 @@ void draw_touch_button(int which, double x, double y, double r, int active);
 void draw_touch_rows(double left, double top);
 void draw_touch_tutorial();
 void phone_guide();
+void draw_name_keyboard();
+int name_key_at(int mx, int my);
 
 //Global Variables
 
@@ -269,7 +271,7 @@ void iDraw()
     }
     else if(pressed == 2){
         start_game();
-        if (touch_mode) draw_touch_controls();
+        if (touch_mode && !entering_name) draw_touch_controls();
         if (touch_tutorial) draw_touch_tutorial();
     }
     else if(pressed == 3){
@@ -437,6 +439,11 @@ void iMouseClick(int button, int state, int mx, int my)
 {
     if (button == GLUT_LEFT_BUTTON && state == GLUT_DOWN)
     {
+        if (entering_name) {                         // the on-screen keyboard
+            int k = name_key_at(mx, my);
+            if (k) iKeyPress((unsigned char)k);
+            return;
+        }
         // Screens that wait for a key also continue with a tap, so they work on a phone.
         if (pressed == 4 || pressed == 5 || pressed == 8) { pressed = 1; return; }
         if (pressed == 2 && level == 3 && scoreIncrease == 0) { c = 1; return; }
@@ -453,8 +460,8 @@ void iMouseClick(int button, int state, int mx, int my)
             }
             int b = touch_control_at(mx, my);
             if (freeze_frame) freeze_frame = 0;      // any tap continues, like 'f'
-            if (b == TOUCH_LEFT)  touch_dir = -1;    // roll backward
-            else if (b == TOUCH_RIGHT) touch_dir = 1; // roll forward
+            if (b == TOUCH_LEFT)  touch_dir = (touch_dir == -1) ? 0 : -1;   // roll back; again = stop
+            else if (b == TOUCH_RIGHT) touch_dir = (touch_dir == 1) ? 0 : 1; // roll forward; again = stop
             else move_ball(GLUT_KEY_UP);             // Jump, or a tap anywhere else
             return;
         }
@@ -511,7 +518,7 @@ int touch_control_at(int mx, int my)
 /* Timer: keeps the ball rolling while a touch direction is on, like a held arrow key. */
 void touch_roll()
 {
-    if (pressed != 2 || !touch_mode || touch_dir == 0) return;
+    if (pressed != 2 || !touch_mode || touch_dir == 0 || entering_name) return;
     move_ball(touch_dir > 0 ? GLUT_KEY_RIGHT : GLUT_KEY_LEFT);
 }
 
@@ -544,10 +551,10 @@ void draw_touch_rows(double left, double top)
     const char *font = "assets/fonts/Antonio-Bold.ttf";
     draw_touch_button(1, left + 34, top, 30, 1);
     iSetColor(255, 255, 255);
-    iShowText(left + 90, top - 14, "Front: the ball keeps rolling forward", font, 32);
+    iShowText(left + 90, top - 14, "Front: keep rolling forward, tap again to stop", font, 32);
     draw_touch_button(0, left + 34, top - 85, 30, 0);
     iSetColor(255, 255, 255);
-    iShowText(left + 90, top - 99, "Back: switch to rolling backward", font, 32);
+    iShowText(left + 90, top - 99, "Back: roll backward, tap again to stop", font, 32);
     draw_touch_button(2, left + 34, top - 170, 30, 0);
     iSetColor(255, 255, 255);
     iShowText(left + 90, top - 184, "Tap anywhere on the screen to jump", font, 32);
@@ -884,7 +891,7 @@ void show_score(bool f){
         int q = score ;
         sprintf(scored,"Your score is %d ",q);
         iShowText(238,177,scored , "assets/fonts/Mkc.ttf",99);
-        iTextAdvanced(319,20,"Press c to continue....",0.5,5.0);
+        iTextAdvanced(170,20,"Press c or tap to continue....",0.5,5.0);
     }
     if(c && f){
         aa = false;
@@ -1044,9 +1051,67 @@ void leaderboard() {
 
 void Take_name(){
     iShowImage(0, 0, "assets/images/bg/inputBG.jpg");
-    iTextAdvanced(330, 50, "Enter your surname only", 0.4, 2.2);
-    iTextAdvanced(150, 150, "Press ENTER to submit", 0.6, 5.0);
     iShowText(200,330,player_name,"assets/fonts/starcraft.ttf",138);
+    iSetColor(200, 200, 200);
+    iShowText(330, 262, "Your surname: type it, or tap the keys. ENTER or DONE saves.", "assets/fonts/Antonio.ttf", 22);
+    draw_name_keyboard();
+}
+
+/* The on-screen keyboard on the name screen, so a phone can enter a name too. */
+const char *NAME_ROWS[] = {"QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"};
+const int KEY_W = 78, KEY_H = 46, KEY_GAP = 8, KEY_X0 = 214;
+const int KEY_ROW_Y[] = {180, 126, 72, 18};
+
+/* Fills in the rectangle of key i in row r; returns the character it types. */
+static int name_key_rect(int r, int i, int *x, int *y, int *w)
+{
+    *y = KEY_ROW_Y[r];
+    *w = KEY_W;
+    if (r < 3) {
+        int len = (int)strlen(NAME_ROWS[r]);
+        if (i < len) { *x = KEY_X0 + r * 43 + i * (KEY_W + KEY_GAP); return NAME_ROWS[r][i]; }
+        if (r == 2 && i == len) {                               // backspace, two keys wide
+            *x = KEY_X0 + r * 43 + len * (KEY_W + KEY_GAP); *w = 2 * KEY_W + KEY_GAP; return '\b';
+        }
+        return 0;
+    }
+    if (i == 0) { *x = KEY_X0 + 129; *w = 4 * KEY_W + 3 * KEY_GAP; return ' '; }            // space
+    if (i == 1) { *x = KEY_X0 + 129 + 4 * (KEY_W + KEY_GAP); *w = 3 * KEY_W + 2 * KEY_GAP; return '\r'; } // done
+    return 0;
+}
+
+int name_key_at(int mx, int my)
+{
+    for (int r = 0; r < 4; r++)
+        for (int i = 0; i < 11; i++) {
+            int x, y, w, k = name_key_rect(r, i, &x, &y, &w);
+            if (k && mx >= x && mx <= x + w && my >= y && my <= y + KEY_H) {
+                // Letters: a capital first, then small ones, so a tapped name reads naturally.
+                if (k >= 'A' && k <= 'Z' && name_index > 0) k = k - 'A' + 'a';
+                return k;
+            }
+        }
+    return 0;
+}
+
+void draw_name_keyboard()
+{
+    for (int r = 0; r < 4; r++)
+        for (int i = 0; i < 11; i++) {
+            int x, y, w, k = name_key_rect(r, i, &x, &y, &w);
+            if (!k) continue;
+            if (k == '\r') iSetTransparentColor(255, 200, 40, 0.85);
+            else            iSetTransparentColor(20, 20, 30, 0.7);
+            iFilledRectangle(x, y, w, KEY_H);
+            iSetTransparentColor(255, 255, 255, 0.5);
+            iRectangle(x, y, w, KEY_H);
+            iSetColor(k == '\r' ? 20 : 255, k == '\r' ? 20 : 255, k == '\r' ? 20 : 255);
+            const char *label = k == '\b' ? "<- DEL" : k == ' ' ? "SPACE" : k == '\r' ? "DONE" : NULL;
+            char one[2] = {(char)k, 0};
+            if (!label) label = one;
+            iShowText(x + w / 2 - 8 * (int)strlen(label), y + 11, label, "assets/fonts/Antonio-Bold.ttf", 26);
+        }
+    iSetColor(255, 255, 255);
 }
 
 void mute_function(){
