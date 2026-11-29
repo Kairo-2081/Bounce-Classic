@@ -1822,12 +1822,45 @@ void iShowSpeed(double x, double y)
     iText(x, y, fpsText);
 }
 
+/* Frames per second to draw at most: 60, or IGRAPHICS_FPS from the environment (0 = no cap).
+   Without a cap the idle loop redraws as fast as it can, which keeps a CPU core busy for nothing;
+   with software rendering (a VM, a container, a streamed session) it starves everything else. */
+int iFrameRateCap()
+{
+    static int cap = -1;
+    if (cap < 0)
+    {
+        const char *env = getenv("IGRAPHICS_FPS");
+        cap = env ? atoi(env) : 60;
+        if (cap < 0)
+            cap = 0;
+    }
+    return cap;
+}
+
+void iSleepMs(int ms)
+{
+#ifdef _WIN32
+    Sleep(ms);
+#else
+    usleep(ms * 1000);
+#endif
+}
+
 void animFF(void)
 {
     if (ifft == 0)
     {
         ifft = 1;
         iClear();
+    }
+    static int lastFrame = 0;
+    if (iFrameRateCap() > 0)
+    {
+        int wait = 1000 / iFrameRateCap() - (glutGet(GLUT_ELAPSED_TIME) - lastFrame);
+        if (wait > 0)
+            iSleepMs(wait);
+        lastFrame = glutGet(GLUT_ELAPSED_TIME);
     }
     // if (needsRedraw)
     {
