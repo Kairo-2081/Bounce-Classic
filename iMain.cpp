@@ -3,6 +3,7 @@
 #define BALL_HEIGHT 90
 #include "iSound.h"
 #include "iFont.h"
+#include "ui.h"
 
 // Coordinates of blocks and spikes
 
@@ -46,6 +47,8 @@ void draw_touch_button(int which, double x, double y, double r, int active);
 void draw_touch_rows(double left, double top);
 void draw_touch_tutorial();
 void phone_guide();
+void draw_menu();
+void draw_level_overlay();
 void draw_name_keyboard();
 int name_key_at(int mx, int my);
 
@@ -78,7 +81,7 @@ int touch_mode = 0;       // 1 while the on-screen buttons are shown
 int touch_dir = 0;        // -1 rolling back, 1 rolling forward, 0 still
 int touch_tutorial = 0;   // 1 while the first-time tutorial card is on screen
 int touch_tutorial_seen = 0;
-const int PHONE_BTN_X = 420, PHONE_BTN_Y = 35, PHONE_BTN_W = 330, PHONE_BTN_H = 66;   // menu button
+const int PHONE_BTN_X = 850, PHONE_BTN_Y = 95, PHONE_BTN_W = 300, PHONE_BTN_H = 85;   // menu button
 enum { TOUCH_NONE, TOUCH_LEFT, TOUCH_RIGHT, TOUCH_JUMP };
 const int TOUCH_R = 58;                          // button radius
 const int TOUCH_LEFT_X = 95, TOUCH_RIGHT_X = 245, TOUCH_JUMP_X = 1185, TOUCH_Y = 150;
@@ -258,16 +261,13 @@ function iDraw() is called again and again by the system.
 void iDraw()
 {
     iClear();
-    if(pressed == 0)
-        iShowImage(0, 0, "assets/images/bg/loading.jpg");
+    if(pressed == 0){
+        ui_backdrop();
+        ui_logo(393, 200);
+        ui_text_center(640, 120, "Loading...", 40, UI_MUTED);
+    }
     else if(pressed == 1){
-        iShowImage(0, 0, "assets/images/bg/home.jpg");
-        iText(100,50,"Use Your Mouse To navigate");
-        // "Phone controls" button, drawn in the style of the menu's own buttons.
-        iSetColor(255, 255, 255);
-        for (int t = 0; t < 3; t++)
-            iRectangle(PHONE_BTN_X + t, PHONE_BTN_Y + t, PHONE_BTN_W - 2 * t, PHONE_BTN_H - 2 * t);
-        iShowText(PHONE_BTN_X + 28, PHONE_BTN_Y + 16, "Phone controls", "assets/fonts/DancingScript-Medium.ttf", 40);
+        draw_menu();
     }
     else if(pressed == 2){
         start_game();
@@ -380,6 +380,29 @@ void iSpecialKeyPress(unsigned char key)
     default:
         break;
     }
+}
+
+/* What sits over a level: the top bar, the save hint, and the "stuck" message. */
+void draw_level_overlay()
+{
+    ui_hud(health, score, soundOn);
+    ui_pill(16, 568, "END saves your game", 20, UI_INK, UI_WHITE, 0.45);
+    if (freeze_frame == 1)
+        ui_pill_center(640, 520, "Stuck! Press F or tap to continue", 26, UI_INK, UI_WHITE, 0.8);
+}
+
+/* The main menu: the chalk logo on the left, the buttons in their usual places on the right. */
+void draw_menu()
+{
+    ui_backdrop();
+    ui_logo(110, 190);
+    ui_button(850, 605, 300, 78, "New Game", UI_PRIMARY);
+    ui_button(850, 470, 300, 78, "Load Game", UI_SECONDARY);
+    ui_button(850, 345, 300, 78, "Leaderboard", UI_SECONDARY);
+    ui_button(850, 218, 300, 78, "Help", UI_SECONDARY);
+    ui_button(PHONE_BTN_X, PHONE_BTN_Y + 4, PHONE_BTN_W, 72, "Phone controls", UI_GHOST, 34);
+    ui_button(1160, 20, 110, 50, "Exit", UI_GHOST, 28);
+    ui_text(110, 120, "Arrow keys to roll and jump  ·  mouse or touch for menus", 24, UI_MUTED, 1.0, UI_FONT_THIN);
 }
 
 /*
@@ -525,10 +548,11 @@ void touch_roll()
 /* One round touch button: 0 back, 1 forward, 2 jump. */
 void draw_touch_button(int which, double x, double y, double r, int active)
 {
-    if (active) iSetTransparentColor(255, 200, 40, 0.8);    // the direction it is rolling
-    else        iSetTransparentColor(20, 20, 30, 0.5);
+    if (active) ui_color(UI_YELLOW, 0.92);                    // the direction it is rolling
+    else        ui_color(UI_INK, 0.55);
     iFilledCircle(x, y, r);
-    iSetTransparentColor(255, 255, 255, 0.92);
+    if (active) ui_color(UI_NAVY);
+    else        ui_color(UI_WHITE, 0.95);
     double a = r * 0.42;
     if (which == 0) { double px[] = {x - a, x + a * 0.7, x + a * 0.7}, py[] = {y, y + a, y - a}; iFilledPolygon(px, py, 3); }
     if (which == 1) { double px[] = {x + a, x - a * 0.7, x - a * 0.7}, py[] = {y, y + a, y - a}; iFilledPolygon(px, py, 3); }
@@ -548,47 +572,35 @@ void draw_touch_controls()
 /* The three explanation rows, shared by the tutorial card and the menu guide. */
 void draw_touch_rows(double left, double top)
 {
-    const char *font = "assets/fonts/Antonio-Bold.ttf";
     draw_touch_button(1, left + 34, top, 30, 1);
-    iSetColor(255, 255, 255);
-    iShowText(left + 90, top - 14, "Front: keep rolling forward, tap again to stop", font, 32);
+    ui_text(left + 90, top - 14, "Front: keep rolling forward, tap again to stop", 32, UI_WHITE);
     draw_touch_button(0, left + 34, top - 85, 30, 0);
-    iSetColor(255, 255, 255);
-    iShowText(left + 90, top - 99, "Back: roll backward, tap again to stop", font, 32);
+    ui_text(left + 90, top - 99, "Back: roll backward, tap again to stop", 32, UI_WHITE);
     draw_touch_button(2, left + 34, top - 170, 30, 0);
-    iSetColor(255, 255, 255);
-    iShowText(left + 90, top - 184, "Tap anywhere on the screen to jump", font, 32);
+    ui_text(left + 90, top - 184, "Tap anywhere on the screen to jump", 32, UI_WHITE);
 }
 
 /* Shown over the level the first time touch controls appear. */
 void draw_touch_tutorial()
 {
-    iSetTransparentColor(10, 10, 15, 0.82);
-    iFilledRectangle(250, 170, 780, 430);
-    iSetColor(255, 255, 255);
-    iShowText(445, 535, "Phone controls", "assets/fonts/DancingScript-Medium.ttf", 64);
+    ui_card(250, 170, 780, 430, 0.96);
+    ui_text_center(640, 535, "Phone controls", 52, UI_WHITE);
     draw_touch_rows(310, 470);
-    iSetColor(255, 200, 40);
-    iShowText(495, 200, "Tap anywhere to play", "assets/fonts/Antonio-Bold.ttf", 30);
-    iSetColor(255, 255, 255);   // leave white for the score and health text drawn next frame
+    ui_text_center(640, 200, "Tap anywhere to play", 30, UI_YELLOW);
+    iSetColor(255, 255, 255);
 }
 
 /* The main menu's "Phone controls" screen. */
 void phone_guide()
 {
-    iShowImage(0, 0, "assets/images/bg/home.jpg");
-    iSetTransparentColor(10, 10, 15, 0.96);
-    iFilledRectangle(0, 0, 1280, 720);
-    iSetColor(255, 255, 255);
-    iShowText(410, 600, "Phone controls", "assets/fonts/DancingScript-Medium.ttf", 80);
-    iShowText(300, 520, "Playing on a phone or tablet? Tap the screen during a level", "assets/fonts/Antonio.ttf", 28);
-    iShowText(300, 485, "and these buttons appear:", "assets/fonts/Antonio.ttf", 28);
-    draw_touch_rows(300, 400);
-    iSetColor(200, 200, 200);
-    iShowText(300, 150, "If the ball gets stuck against a block, tap to continue.", "assets/fonts/Antonio.ttf", 26);
-    iShowText(300, 115, "With a keyboard, the arrow keys still work and the buttons hide.", "assets/fonts/Antonio.ttf", 26);
-    iSetColor(255, 200, 40);
-    iShowText(300, 50, "Tap anywhere to go back", "assets/fonts/Antonio-Bold.ttf", 30);
+    ui_backdrop();
+    ui_text(80, 610, "Phone controls", 64, UI_WHITE);
+    ui_card(80, 110, 1120, 470);
+    ui_text(120, 520, "Playing on a phone or tablet? Tap the screen during a level and these buttons appear:", 28, UI_WHITE, 1.0, UI_FONT_THIN);
+    draw_touch_rows(140, 440);
+    ui_text(120, 190, "If the ball gets stuck against a block, tap to continue.", 26, UI_MUTED, 1.0, UI_FONT_THIN);
+    ui_text(120, 155, "With a keyboard, the arrow keys still work and the buttons hide.", 26, UI_MUTED, 1.0, UI_FONT_THIN);
+    ui_text_center(640, 40, "Tap anywhere to go back", 26, UI_YELLOW);
     iSetColor(255, 255, 255);
 }
 
@@ -598,6 +610,8 @@ function iMouseMove() is called when the user moves the mouse.
 */
 void iMouseMove(int mx, int my)
 {
+    ui_mouse_x = mx;   // for the buttons' hover effect
+    ui_mouse_y = my;
     // place your codes here
 }
 
@@ -613,73 +627,64 @@ void start_game(){
     }
     if(level == 1){
         scoreIncrease=1;
-        iShowImage(0, 0, "assets/images/levels/Bg.jpg");
+        ui_level_background(level, x);
         mute_function();
-        iShowText(20, 655, hlth, "assets/fonts/Game.ttf", 54);
-        iShowText(890, 655, scr, "assets/fonts/Game.ttf", 54);
         Load_blocks(1,9,17,9,level1_upblock,level1_downblock,level1_sprite);
         sprintf(ball_sprite,"assets/images/sprites/tile00%d.png" , s);
         collision_upperblock(level1_upblock,9);
         collision_lowerblock(level1_downblock,17);
-        if(freeze_frame==1) iShowText(10,20,"Screen has been frozen, press ' f ' to continue","assets/fonts/Mkc.ttf",49);
         spike(level1_sprite,9);
         char chp[100];
         sprintf(chp,"assets/images/sprites/finish/Fin%d.jpg" , r+1);
         r++;
-        iShowText(10, 600, "Press END to save your game.", "assets/fonts/Game.ttf", 30);
         if(r > 3) r =0;
-        iShowImage(1280-x+10030,77,chp);
+        ui_finish(1280-x+10030,77,r);
         if(y>=550) y = 550;
         iShowImage(x_ball, y, ball_sprite);
+        draw_level_overlay();
         Finished(10030+720);
     }
     if(level == 2){
         scoreIncrease=1;
-        iShowImage(0, 0, "assets/images/levels/Bg.jpg");
+        ui_level_background(level, x);
         mute_function();
-        iShowText(20, 655, hlth, "assets/fonts/Game.ttf", 54);
-        iShowText(890, 655, scr, "assets/fonts/Game.ttf", 54);
         Load_blocks(2,5,6,11,level2_upblock,level2_downblock,level2_sprite);
         Load_spider(4 , level2_spider);
         sprintf(ball_sprite,"assets/images/sprites/tile00%d.png" , s);
         collision_upperblock(level2_upblock,5);
         collision_lowerblock(level2_downblock,6);
         collision_spider(4,level2_spider);
-        if(freeze_frame==1) iShowText(10,20,"Screen has been frozen, press ' f ' to continue","assets/fonts/Mkc.ttf",49);
         spike(level2_sprite,11);
         char chp[100];
         sprintf(chp,"assets/images/sprites/finish/Fin%d.jpg" , r+1);
         r++;
-        iShowText(10, 600, "Press END to save your game.", "assets/fonts/Game.ttf", 30);
         if(r > 3) r =0;
-        iShowImage(1280-x+9215,245,chp);
+        ui_finish(1280-x+9215,245,r);
         if(y>=550) y = 550;
         iShowImage(x_ball, y, ball_sprite);
+        draw_level_overlay();
         Finished(9215+720);
 
     }
     if(level == 3){
         scoreIncrease=1;
-        iShowImage(0, 0, "assets/images/levels/Bg.jpg");
+        ui_level_background(level, x);
         mute_function();
-        iShowText(20, 655, hlth, "assets/fonts/Game.ttf", 54);
-        iShowText(890, 655, scr, "assets/fonts/Game.ttf", 54);
         Load_blocks(3,4,17,16,level3_upblock,level3_downblock,level3_sprite);
         Load_spider(10, level3_spider);
         sprintf(ball_sprite,"assets/images/sprites/tile00%d.png" , s);
         collision_upperblock(level3_upblock,4);
         collision_lowerblock(level3_downblock,17);
         collision_spider(10,level3_spider);
-        if(freeze_frame==1) iShowText(10,20,"Screen has been frozen, press ' f ' to continue","assets/fonts/Mkc.ttf",49);
         spike(level3_sprite,16);
         char chp[100];
         sprintf(chp,"assets/images/sprites/finish/Fin%d.jpg" , r+1);
         r++;
-        iShowText(10, 600, "Press END to save your game.", "assets/fonts/Game.ttf", 30);
         if(r > 3) r =0;
-        iShowImage(1280-x+11710,floor_game,chp);
+        ui_finish(1280-x+11710,floor_game,r);
         if(y>=550) y = 550;
         iShowImage(x_ball, y, ball_sprite);
+        draw_level_overlay();
         Finished(720+11710);
 
     }
@@ -691,24 +696,21 @@ void Load_blocks(int n,int n1,int n2,int n3,coordinates*upblocks,coordinates*dow
             if(x>upblocks[i].x1){
                 char c[100];
                 int u = upblocks[i].x1-x+1280;
-                sprintf(c,"assets/images/levels/upperblock%d/%d.jpg" ,n, i+1);
-                iShowImage(u,upblocks[i].y1,c);
+                ui_block(u, upblocks[i].y1, upblocks[i].x2 - upblocks[i].x1, upblocks[i].y2 - upblocks[i].y1, 1);
             }
 
         }
         for(int i = 0 ; i < n2 ; i++){
             if(x>downblocks[i].x1){
                 char c[100];
-                sprintf(c,"assets/images/levels/lowerblock%d/%d.jpg" ,n, i+1);
-                iShowImage(downblocks[i].x1-x+1280,downblocks[i].y1,c);
+                ui_block(downblocks[i].x1-x+1280, downblocks[i].y1, downblocks[i].x2 - downblocks[i].x1, downblocks[i].y2 - downblocks[i].y1, 0);
             }
 
         }
         for(int i = 0 ; i < n3 ; i++){
             if(x>spikes[i].x1){
                 char c[100];
-                sprintf(c,"assets/images/levels/spikes%d/%d.jpg" ,n, i+1);
-                iShowImage(spikes[i].x1-x+1280,spikes[i].y1,c);
+                ui_spikes(spikes[i].x1-x+1280, spikes[i].y1, spikes[i].x2 - spikes[i].x1, spikes[i].y2 - spikes[i].y1);
             }
 
         }
@@ -726,7 +728,22 @@ void gameover() {
 
 
 void help(){
-    iShowImage(0,0,"assets/images/bg/help.png");
+    ui_backdrop();
+    ui_text(80, 610, "How to play", 64, UI_WHITE);
+    ui_card(80, 120, 700, 460);
+    ui_text(115, 525, "Roll the ball to the flag at the end of each level.", 28, UI_WHITE, 1.0, UI_FONT_THIN);
+    ui_text(115, 490, "The levels get harder as you go.", 28, UI_WHITE, 1.0, UI_FONT_THIN);
+    ui_text(115, 425, "CONTROLS", 24, UI_YELLOW);
+    ui_text(115, 390, "Right / Left arrow    roll right / left", 28, UI_WHITE, 1.0, UI_FONT_THIN);
+    ui_text(115, 355, "Up arrow    jump", 28, UI_WHITE, 1.0, UI_FONT_THIN);
+    ui_text(115, 320, "End    save and quit  ·  Home    back to the menu", 28, UI_WHITE, 1.0, UI_FONT_THIN);
+    ui_text(115, 255, "AVOID", 24, UI_PINK);
+    ui_text(115, 220, "Spikes, falling, and spiders", 28, UI_WHITE, 1.0, UI_FONT_THIN);
+    ui_text(115, 160, "Every step forward scores a point.", 28, UI_MUTED, 1.0, UI_FONT_THIN);
+    ui_logo(760, 235);
+    ui_text_center(1007, 165, "Made by Ahmad Taquie Abir", 26, UI_MUTED, 1.0, UI_FONT_THIN);
+    ui_text_center(1007, 130, "& Raian Rashid Mayel", 26, UI_MUTED, 1.0, UI_FONT_THIN);
+    ui_text_center(640, 40, "Tap, or press Home, to go back", 26, UI_YELLOW);
 }
 
 void jump(){
@@ -885,13 +902,13 @@ void Finished(int y1) {
 
 void show_score(bool f){
     if(f){
-        iShowImage(0,0,"assets/images/levels/Bg.jpg");
-        iShowText(118,338,"Congratulations" , "assets/fonts/congo.ttf",179);
+        ui_backdrop();
+        ui_logo(393, 300);
+        ui_text_center(640, 225, "You finished all three levels!", 56, UI_WHITE);
         char scored[100];
-        int q = score ;
-        sprintf(scored,"Your score is %d ",q);
-        iShowText(238,177,scored , "assets/fonts/Mkc.ttf",99);
-        iTextAdvanced(100,20,"Press c or tap to continue",0.5,5.0);
+        sprintf(scored,"Score  %d",score);
+        ui_pill_center(640, 130, scored, 44, UI_PINK, UI_WHITE, 1.0);
+        ui_text_center(640, 50, "Tap, or press C, to continue", 26, UI_YELLOW);
     }
     if(c && f){
         aa = false;
@@ -1030,18 +1047,31 @@ void load_leaderboard() {
 }
 
 void show_leaderboard_on_screen() {
-    iShowImage(0, 0, "assets/images/bg/leaderboard.jpg");
+    ui_backdrop();
+    ui_text_center(640, 610, "Leaderboard", 64, UI_WHITE);
+    ui_card(290, 110, 700, 470);
+    UiColor medal[3] = {UI_YELLOW, {205, 214, 232}, {222, 150, 98}};
     int display_count = (leaderboard_count < 5) ? leaderboard_count : 5;
+    if (display_count == 0)
+        ui_text_center(640, 330, "No scores yet. Be the first!", 34, UI_MUTED);
     for (int i = 0; i < display_count; i++) {
         int scoren;
         char tempo[100];
         sscanf(leaderboard_lines[i] , "%s %d" , tempo , &scoren);
         char scre[100];
         sprintf(scre,"%d",scoren);
-        iShowText(265,355 - i*65 , tempo ,"assets/fonts/Game.ttf" , 55);
-        iShowText(870,355 - i*65 , scre,"assets/fonts/Game.ttf" , 55);
+        double rowy = 495 - i * 84;
+        ui_color(UI_NAVY, 0.6);
+        ui_rrect(320, rowy - 18, 640, 68, 20);
+        ui_color(i < 3 ? medal[i] : UI_NAVY_2);
+        iFilledCircle(362, rowy + 16, 24, 30);
+        char rank[4];
+        sprintf(rank, "%d", i + 1);
+        ui_text_center(362, rowy + 3, rank, 30, i < 3 ? UI_NAVY : UI_WHITE);
+        ui_text(410, rowy + 1, tempo, 36, UI_WHITE);
+        ui_text_right(930, rowy + 1, scre, 36, UI_YELLOW);
     }
-    iShowText(238, 20, "Press  'c'  to  return  to  menu","assets/fonts/Game.ttf" , 55);
+    ui_text_center(640, 40, "Tap, or press C, to go back", 26, UI_YELLOW);
 }
 
 void leaderboard() {
@@ -1050,10 +1080,20 @@ void leaderboard() {
 }
 
 void Take_name(){
-    iShowImage(0, 0, "assets/images/bg/inputBG.jpg");
-    iShowText(200,330,player_name,"assets/fonts/starcraft.ttf",138);
-    iSetColor(200, 200, 200);
-    iShowText(330, 262, "Your surname: type it, or tap the keys. ENTER or DONE saves.", "assets/fonts/Antonio.ttf", 22);
+    ui_backdrop();
+    ui_text_center(640, 640, "Enter your name", 50, UI_WHITE);
+    char sc[40];
+    sprintf(sc, "Score  %d", score);
+    ui_text_center(640, 596, sc, 30, UI_YELLOW);
+    ui_color(UI_WHITE);
+    ui_rrect(240, 300, 800, 110, 24);
+    const char *shown = name_index ? player_name : "Your surname";
+    ui_text(280, 330, shown, 64, name_index ? UI_NAVY : UI_MUTED);
+    if (name_index && (glutGet(GLUT_ELAPSED_TIME) / 500) % 2) {           // a blinking caret
+        ui_color(UI_PINK);
+        iFilledRectangle(286 + iTextWidth(player_name, UI_FONT, 64), 326, 5, 62);
+    }
+    ui_text_center(640, 258, "Type it, or tap the keys. ENTER or DONE saves.", 22, UI_MUTED, 1.0, UI_FONT_THIN);
     draw_name_keyboard();
 }
 
@@ -1100,29 +1140,22 @@ void draw_name_keyboard()
         for (int i = 0; i < 11; i++) {
             int x, y, w, k = name_key_rect(r, i, &x, &y, &w);
             if (!k) continue;
-            if (k == '\r') iSetTransparentColor(255, 200, 40, 0.85);
-            else            iSetTransparentColor(20, 20, 30, 0.7);
-            iFilledRectangle(x, y, w, KEY_H);
-            iSetTransparentColor(255, 255, 255, 0.5);
-            iRectangle(x, y, w, KEY_H);
-            iSetColor(k == '\r' ? 20 : 255, k == '\r' ? 20 : 255, k == '\r' ? 20 : 255);
-            const char *label = k == '\b' ? "<- DEL" : k == ' ' ? "SPACE" : k == '\r' ? "DONE" : NULL;
+            int hot = ui_hover(x, y, w, KEY_H);
+            ui_color(k == '\r' ? UI_PINK : k == '\b' ? UI_NAVY_2 : hot ? UI_YELLOW : UI_WHITE);
+            ui_rrect(x, y, w, KEY_H, 10);
+            UiColor ink = (k == '\r' || k == '\b') ? UI_WHITE : UI_NAVY;
+            const char *label = k == '\b' ? "DEL" : k == ' ' ? "SPACE" : k == '\r' ? "DONE" : NULL;
             char one[2] = {(char)k, 0};
             if (!label) label = one;
-            iShowText(x + w / 2 - 8 * (int)strlen(label), y + 11, label, "assets/fonts/Antonio-Bold.ttf", 26);
+            ui_text_center(x + w / 2, y + 12, label, 26, ink);
         }
     iSetColor(255, 255, 255);
 }
 
 void mute_function(){
-    if(soundOn){
-        iShowImage(560, 645, "assets/images/bg/green.png");
-        iResumeSound(sound);
-    }
-    else{
-        iShowImage(560, 645, "assets/images/bg/red.png");
-        iPauseSound(sound);
-    }
+    // The HUD draws the toggle (ui_hud); this keeps the music in step with it.
+    if(soundOn) iResumeSound(sound);
+    else iPauseSound(sound);
 }
 
 
