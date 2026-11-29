@@ -891,7 +891,7 @@ void show_score(bool f){
         int q = score ;
         sprintf(scored,"Your score is %d ",q);
         iShowText(238,177,scored , "assets/fonts/Mkc.ttf",99);
-        iTextAdvanced(170,20,"Press c or tap to continue....",0.5,5.0);
+        iTextAdvanced(100,20,"Press c or tap to continue",0.5,5.0);
     }
     if(c && f){
         aa = false;
