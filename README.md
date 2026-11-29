@@ -239,6 +239,21 @@ sequenceDiagram
 | C | Continue from the score screen, or leave the leaderboard and game-over screens |
 | Letters, space, Backspace, Enter | Type, edit and submit your name |
 
+**On a phone or tablet** (or with only a mouse), tap the screen during a level and
+three buttons appear. The first time, a short tutorial card explains them; the main
+menu's **Phone controls** button shows the same guide anytime.
+
+| Touch | Action |
+| --- | --- |
+| ▶ Front | The ball keeps rolling forward |
+| ◀ Back | Switch to rolling backward |
+| ▲ Jump, or a tap anywhere else | Jump |
+| A tap while the screen is frozen | Continue (what `F` does) |
+| A tap on Help, the leaderboard, the guide or the final score screen | Back to the menu, or continue |
+
+The buttons hide again as soon as you press an arrow key. Typing your name for
+the leaderboard still needs a keyboard; on a phone, open the on-screen keyboard.
+
 ## Menus, saving and the leaderboard
 
 The main menu has buttons for starting a new game, loading a saved game, the leaderboard and help, plus an exit button.

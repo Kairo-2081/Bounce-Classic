@@ -6,4 +6,4 @@ bin/*.exe
 release
 *.o
 demo
-MINGW
+MINGWbin/opengl

@@ -38,6 +38,14 @@ void Load_spider_sprite();
 void update_saved();
 int save_to_leaderboard(const char *name, int score);
 void Take_name();
+void move_ball(unsigned char key);
+void touch_roll();
+void draw_touch_controls();
+int touch_control_at(int mx, int my);
+void draw_touch_button(int which, double x, double y, double r, int active);
+void draw_touch_rows(double left, double top);
+void draw_touch_tutorial();
+void phone_guide();
 
 //Global Variables
 
@@ -58,6 +66,20 @@ int health = 100,y=floor_game;
 int sp_y = 70,direction=1,sp_speed=100,touching_sp=0;
 char leaderboard_lines[5][100];
 int leaderboard_count = 0;
+
+// Touch controls, for playing on a phone or tablet (for example through LiveNiro's Run live).
+// A phone can tap but not hold a key, so: tap Front and the ball keeps rolling forward, tap Back
+// and it rolls backward, and a tap anywhere else (or on Jump) jumps. The buttons appear on the
+// first tap during a level, with a short tutorial the first time, and hide again as soon as a
+// real arrow key is pressed. The main menu's "Phone controls" button shows the same guide.
+int touch_mode = 0;       // 1 while the on-screen buttons are shown
+int touch_dir = 0;        // -1 rolling back, 1 rolling forward, 0 still
+int touch_tutorial = 0;   // 1 while the first-time tutorial card is on screen
+int touch_tutorial_seen = 0;
+const int PHONE_BTN_X = 420, PHONE_BTN_Y = 35, PHONE_BTN_W = 330, PHONE_BTN_H = 66;   // menu button
+enum { TOUCH_NONE, TOUCH_LEFT, TOUCH_RIGHT, TOUCH_JUMP };
+const int TOUCH_R = 58;                          // button radius
+const int TOUCH_LEFT_X = 95, TOUCH_RIGHT_X = 245, TOUCH_JUMP_X = 1185, TOUCH_Y = 150;
 char player_name[100] = "";
 int name_index = 0;
 int entering_name = 0;
@@ -221,6 +243,7 @@ int main(int argc, char *argv[])
     iSetTimer(500,change_state);
     iSetTimer(200,jump);
     iSetTimer(300,healthReduce);
+    iSetTimer(33,touch_roll);   // about the speed of a held arrow key
     iWindowedMode(1280, 720, "Bounce Classico");
     iStartMainLoop();
     iInitializeSound();
@@ -238,9 +261,16 @@ void iDraw()
     else if(pressed == 1){
         iShowImage(0, 0, "assets/images/bg/home.jpg");
         iText(100,50,"Use Your Mouse To navigate");
+        // "Phone controls" button, drawn in the style of the menu's own buttons.
+        iSetColor(255, 255, 255);
+        for (int t = 0; t < 3; t++)
+            iRectangle(PHONE_BTN_X + t, PHONE_BTN_Y + t, PHONE_BTN_W - 2 * t, PHONE_BTN_H - 2 * t);
+        iShowText(PHONE_BTN_X + 28, PHONE_BTN_Y + 16, "Phone controls", "assets/fonts/DancingScript-Medium.ttf", 40);
     }
     else if(pressed == 2){
         start_game();
+        if (touch_mode) draw_touch_controls();
+        if (touch_tutorial) draw_touch_tutorial();
     }
     else if(pressed == 3){
         load_game();
@@ -253,6 +283,9 @@ void iDraw()
     }
     else if(pressed ==6 ){
         gameover();
+    }
+    else if(pressed == 8){
+        phone_guide();
     }
     else if(pressed == 7){
         if(entering_name){
@@ -299,7 +332,7 @@ void iKeyPress(unsigned char key)
     {
         case 'c':
             c = 1;
-            if (pressed == 4 || pressed == 6 || pressed == 7)
+            if (pressed == 4 || pressed == 6 || pressed == 7 || pressed == 8)
                 pressed = 1;
             break;
         case 'f':
@@ -334,6 +367,26 @@ void iSpecialKeyPress(unsigned char key)
         update_saved();
         iCloseWindow();
         break;
+    case GLUT_KEY_RIGHT:
+    case GLUT_KEY_LEFT:
+    case GLUT_KEY_UP:
+        touch_mode = 0;   // a keyboard player: hide the touch buttons
+        touch_dir = 0;
+        touch_tutorial = 0;
+        move_ball(key);
+        break;
+    default:
+        break;
+    }
+}
+
+/*
+The arrow keys' effect on the ball, shared by the keyboard and the touch buttons.
+*/
+void move_ball(unsigned char key)
+{
+    switch (key)
+    {
     case GLUT_KEY_RIGHT:
         if(touching_right && freeze_frame){
             v=10;
@@ -384,6 +437,32 @@ void iMouseClick(int button, int state, int mx, int my)
 {
     if (button == GLUT_LEFT_BUTTON && state == GLUT_DOWN)
     {
+        // Screens that wait for a key also continue with a tap, so they work on a phone.
+        if (pressed == 4 || pressed == 5 || pressed == 8) { pressed = 1; return; }
+        if (pressed == 2 && level == 3 && scoreIncrease == 0) { c = 1; return; }
+        if (pressed == 2 && !(mx > 560 && mx < 630 && my > 645 && my < 715)) {
+            if (!touch_mode) {                       // first tap: show the buttons
+                touch_mode = 1;
+                if (!touch_tutorial_seen) touch_tutorial = 1;
+                return;
+            }
+            if (touch_tutorial) {                    // a tap closes the tutorial card
+                touch_tutorial = 0;
+                touch_tutorial_seen = 1;
+                return;
+            }
+            int b = touch_control_at(mx, my);
+            if (freeze_frame) freeze_frame = 0;      // any tap continues, like 'f'
+            if (b == TOUCH_LEFT)  touch_dir = -1;    // roll backward
+            else if (b == TOUCH_RIGHT) touch_dir = 1; // roll forward
+            else move_ball(GLUT_KEY_UP);             // Jump, or a tap anywhere else
+            return;
+        }
+        if (pressed == 1 && mx > PHONE_BTN_X && mx < PHONE_BTN_X + PHONE_BTN_W &&
+            my > PHONE_BTN_Y && my < PHONE_BTN_Y + PHONE_BTN_H) {
+            pressed = 8;                             // the phone controls guide
+            return;
+        }
         if(pressed ==1){
             if(mx> 850 && mx < 1150 && my > 595 && my <690) {
                 health = 100;
@@ -417,6 +496,95 @@ void iMouseClick(int button, int state, int mx, int my)
 
     }
 }
+/* Which touch button (if any) is at (mx, my). */
+int touch_control_at(int mx, int my)
+{
+    int xs[] = {TOUCH_LEFT_X, TOUCH_RIGHT_X, TOUCH_JUMP_X};
+    int ids[] = {TOUCH_LEFT, TOUCH_RIGHT, TOUCH_JUMP};
+    for (int i = 0; i < 3; i++) {
+        int dx = mx - xs[i], dy = my - TOUCH_Y;
+        if (dx * dx + dy * dy <= (TOUCH_R + 12) * (TOUCH_R + 12)) return ids[i];
+    }
+    return TOUCH_NONE;
+}
+
+/* Timer: keeps the ball rolling while a touch direction is on, like a held arrow key. */
+void touch_roll()
+{
+    if (pressed != 2 || !touch_mode || touch_dir == 0) return;
+    move_ball(touch_dir > 0 ? GLUT_KEY_RIGHT : GLUT_KEY_LEFT);
+}
+
+/* One round touch button: 0 back, 1 forward, 2 jump. */
+void draw_touch_button(int which, double x, double y, double r, int active)
+{
+    if (active) iSetTransparentColor(255, 200, 40, 0.8);    // the direction it is rolling
+    else        iSetTransparentColor(20, 20, 30, 0.5);
+    iFilledCircle(x, y, r);
+    iSetTransparentColor(255, 255, 255, 0.92);
+    double a = r * 0.42;
+    if (which == 0) { double px[] = {x - a, x + a * 0.7, x + a * 0.7}, py[] = {y, y + a, y - a}; iFilledPolygon(px, py, 3); }
+    if (which == 1) { double px[] = {x + a, x - a * 0.7, x - a * 0.7}, py[] = {y, y + a, y - a}; iFilledPolygon(px, py, 3); }
+    if (which == 2) { double px[] = {x, x - a, x + a}, py[] = {y + a, y - a * 0.7, y - a * 0.7}; iFilledPolygon(px, py, 3); }
+}
+
+void draw_touch_controls()
+{
+    draw_touch_button(0, TOUCH_LEFT_X, TOUCH_Y, TOUCH_R, touch_dir == -1);
+    draw_touch_button(1, TOUCH_RIGHT_X, TOUCH_Y, TOUCH_R, touch_dir == 1);
+    draw_touch_button(2, TOUCH_JUMP_X, TOUCH_Y, TOUCH_R, 0);
+    iSetColor(255, 255, 255);
+    if (freeze_frame)
+        iText(TOUCH_LEFT_X - 50, TOUCH_Y + TOUCH_R + 18, "Tap anywhere to continue", GLUT_BITMAP_HELVETICA_18);
+}
+
+/* The three explanation rows, shared by the tutorial card and the menu guide. */
+void draw_touch_rows(double left, double top)
+{
+    const char *font = "assets/fonts/Antonio-Bold.ttf";
+    draw_touch_button(1, left + 34, top, 30, 1);
+    iSetColor(255, 255, 255);
+    iShowText(left + 90, top - 14, "Front: the ball keeps rolling forward", font, 32);
+    draw_touch_button(0, left + 34, top - 85, 30, 0);
+    iSetColor(255, 255, 255);
+    iShowText(left + 90, top - 99, "Back: switch to rolling backward", font, 32);
+    draw_touch_button(2, left + 34, top - 170, 30, 0);
+    iSetColor(255, 255, 255);
+    iShowText(left + 90, top - 184, "Tap anywhere on the screen to jump", font, 32);
+}
+
+/* Shown over the level the first time touch controls appear. */
+void draw_touch_tutorial()
+{
+    iSetTransparentColor(10, 10, 15, 0.82);
+    iFilledRectangle(250, 170, 780, 430);
+    iSetColor(255, 255, 255);
+    iShowText(445, 535, "Phone controls", "assets/fonts/DancingScript-Medium.ttf", 64);
+    draw_touch_rows(310, 470);
+    iSetColor(255, 200, 40);
+    iShowText(495, 200, "Tap anywhere to play", "assets/fonts/Antonio-Bold.ttf", 30);
+    iSetColor(255, 255, 255);   // leave white for the score and health text drawn next frame
+}
+
+/* The main menu's "Phone controls" screen. */
+void phone_guide()
+{
+    iShowImage(0, 0, "assets/images/bg/home.jpg");
+    iSetTransparentColor(10, 10, 15, 0.96);
+    iFilledRectangle(0, 0, 1280, 720);
+    iSetColor(255, 255, 255);
+    iShowText(410, 600, "Phone controls", "assets/fonts/DancingScript-Medium.ttf", 80);
+    iShowText(300, 520, "Playing on a phone or tablet? Tap the screen during a level", "assets/fonts/Antonio.ttf", 28);
+    iShowText(300, 485, "and these buttons appear:", "assets/fonts/Antonio.ttf", 28);
+    draw_touch_rows(300, 400);
+    iSetColor(200, 200, 200);
+    iShowText(300, 150, "If the ball gets stuck against a block, tap to continue.", "assets/fonts/Antonio.ttf", 26);
+    iShowText(300, 115, "With a keyboard, the arrow keys still work and the buttons hide.", "assets/fonts/Antonio.ttf", 26);
+    iSetColor(255, 200, 40);
+    iShowText(300, 50, "Tap anywhere to go back", "assets/fonts/Antonio-Bold.ttf", 30);
+    iSetColor(255, 255, 255);
+}
+
 /*
 function iMouseMove() is called when the user moves the mouse.
 (mx, my) is the position where the mouse pointer is.
