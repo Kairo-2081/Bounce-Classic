@@ -18,6 +18,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: Kairo-2081/LiveNiro@v0
         with:
+          # The "Run it live" link in the demo block: the author's self-hosted LiveNiro launcher.
+          live-url: https://desktop-k2o54k0.tail3a969c.ts.net
           # A full tour: every menu screen and all three levels. Levels 2 and 3 are
           # reached by writing saved.txt and using Load Game after a restart.
           scenes: |
