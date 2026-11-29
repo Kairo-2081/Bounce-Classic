@@ -79,6 +79,89 @@ uint32_t getNextUTF8Codepoint(const char *&p)
     return codepoint;
 }
 
+/* Fonts and rendered letters are cached: the first time a font is used it is opened once, and
+   each letter at each size is rendered once into a texture. Without this, every call reopened the
+   font file and rebuilt every letter, every frame, which cost a lot of CPU for a few words. */
+#include <map>
+#include <string>
+
+struct iGlyph
+{
+    GLuint tex;
+    int w, h, left, top, advance;
+    float yoff;
+};
+
+static std::map<std::string, FT_Face> g_ftFaces;
+static std::map<std::string, iGlyph> g_ftGlyphs;
+
+static FT_Face iFontFace(const char *fontPath)
+{
+    auto it = g_ftFaces.find(fontPath);
+    if (it != g_ftFaces.end())
+        return it->second;
+    FT_Face face = NULL;
+    if (FT_New_Face(g_ftLibrary, fontPath, 0, &face))
+    {
+        printf("Failed to load font: %s\n", fontPath);
+        face = NULL;
+    }
+    else
+        FT_Select_Charmap(face, FT_ENCODING_UNICODE);
+    g_ftFaces[fontPath] = face;   // remember failures too, so a missing font isn't retried each frame
+    return face;
+}
+
+static const iGlyph *iFontGlyph(const char *fontPath, int fontSize, uint32_t codepoint)
+{
+    char key[600];
+    snprintf(key, sizeof key, "%s|%d|%u", fontPath, fontSize, (unsigned)codepoint);
+    auto it = g_ftGlyphs.find(key);
+    if (it != g_ftGlyphs.end())
+        return &it->second;
+    FT_Face face = iFontFace(fontPath);
+    if (!face)
+        return NULL;
+    FT_Set_Pixel_Sizes(face, 0, fontSize);
+    if (FT_Load_Glyph(face, FT_Get_Char_Index(face, codepoint), FT_LOAD_RENDER))
+        return NULL;
+    FT_GlyphSlot g = face->glyph;
+    iGlyph gl;
+    gl.w = g->bitmap.width;
+    gl.h = g->bitmap.rows;
+    gl.left = g->bitmap_left;
+    gl.top = g->bitmap_top;
+    gl.advance = g->advance.x >> 6;
+    gl.yoff = g->metrics.height / 64.0 - g->bitmap_top;
+    gl.tex = 0;
+    if (gl.w > 0 && gl.h > 0)
+    {
+        glGenTextures(1, &gl.tex);
+        glBindTexture(GL_TEXTURE_2D, gl.tex);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_ALPHA, gl.w, gl.h, 0, GL_ALPHA, GL_UNSIGNED_BYTE, g->bitmap.buffer);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    }
+    return &(g_ftGlyphs[key] = gl);
+}
+
+/* Width in pixels of text drawn with iShowText, for centring and right-aligning. */
+int iTextWidth(const char *text, const char *fontPath, int fontSize = 32)
+{
+    if (!iInitializeFont())
+        return 0;
+    int w = 0;
+    const char *p = text;
+    while (*p)
+    {
+        const iGlyph *g = iFontGlyph(fontPath, fontSize, getNextUTF8Codepoint(p));
+        if (g)
+            w += g->advance;
+    }
+    return w;
+}
+
 void iShowText(double x, double y, const char *text, const char *fontPath, int fontSize = 32)
 {
     if (!iInitializeFont())
@@ -86,71 +169,28 @@ void iShowText(double x, double y, const char *text, const char *fontPath, int f
         printf("Font system not initialized.\n");
         return;
     }
-
-    if (FT_New_Face(g_ftLibrary, fontPath, 0, &g_ftFace))
-    {
-        printf("Failed to load font: %s\n", fontPath);
-        return;
-    }
-
-    FT_Select_Charmap(g_ftFace, FT_ENCODING_UNICODE);
-    FT_Set_Pixel_Sizes(g_ftFace, 0, fontSize);
-
     glEnable(GL_TEXTURE_2D);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-
     float originX = x;
     const char *p = text;
-
     while (*p)
     {
-        uint32_t codepoint = getNextUTF8Codepoint(p);
-        FT_UInt glyph_index = FT_Get_Char_Index(g_ftFace, codepoint);
-
-        if (FT_Load_Glyph(g_ftFace, glyph_index, FT_LOAD_RENDER))
+        const iGlyph *g = iFontGlyph(fontPath, fontSize, getNextUTF8Codepoint(p));
+        if (!g)
             continue;
-
-        FT_GlyphSlot g = g_ftFace->glyph;
-
-        GLuint tex;
-        glGenTextures(1, &tex);
-        glBindTexture(GL_TEXTURE_2D, tex);
-        glTexImage2D(
-            GL_TEXTURE_2D,
-            0,
-            GL_ALPHA,
-            g->bitmap.width,
-            g->bitmap.rows,
-            0,
-            GL_ALPHA,
-            GL_UNSIGNED_BYTE,
-            g->bitmap.buffer);
-
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-
-        float xpos = originX + g->bitmap_left;
-        float ypos = y - (g->metrics.height / 64.0 - g->bitmap_top);
-        float w = g->bitmap.width;
-        float h = g->bitmap.rows;
-
-        glBegin(GL_QUADS);
-        glTexCoord2f(0, 1);
-        glVertex2f(xpos, ypos);
-        glTexCoord2f(1, 1);
-        glVertex2f(xpos + w, ypos);
-        glTexCoord2f(1, 0);
-        glVertex2f(xpos + w, ypos + h);
-        glTexCoord2f(0, 0);
-        glVertex2f(xpos, ypos + h);
-        glEnd();
-
-        originX += (g->advance.x >> 6);
-        glDeleteTextures(1, &tex);
+        if (g->tex)
+        {
+            float xpos = originX + g->left, ypos = y - g->yoff, w = g->w, h = g->h;
+            glBindTexture(GL_TEXTURE_2D, g->tex);
+            glBegin(GL_QUADS);
+            glTexCoord2f(0, 1); glVertex2f(xpos, ypos);
+            glTexCoord2f(1, 1); glVertex2f(xpos + w, ypos);
+            glTexCoord2f(1, 0); glVertex2f(xpos + w, ypos + h);
+            glTexCoord2f(0, 0); glVertex2f(xpos, ypos + h);
+            glEnd();
+        }
+        originX += g->advance;
     }
-
     glDisable(GL_TEXTURE_2D);
-    FT_Done_Face(g_ftFace);
 }
 
 void iFreeFont()
