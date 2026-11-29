@@ -23,6 +23,7 @@
 #include <tuple>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <string>
 #ifdef _WIN32
 #include <windows.h>
@@ -32,6 +33,8 @@
 #endif
 
 #include "freeglut.h"
+
+double iWindowScale(); // window size / game size, see below
 #include <time.h>
 #include <unordered_map>
 #include <math.h>
@@ -294,8 +297,8 @@ bool iLoadTexture(Image *img)
     glBindTexture(GL_TEXTURE_2D, texId);
 
     // Set texture parameters ONCE
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, iWindowScale() < 1 ? GL_LINEAR : GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, iWindowScale() < 1 ? GL_LINEAR : GL_NEAREST);
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
 
     // Determine format
@@ -1160,8 +1163,8 @@ void iAllocateTexture(Image *img)
     glGenTextures(1, &texId);
     glBindTexture(GL_TEXTURE_2D, texId);
     // Set texture parameters ONCE
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, iWindowScale() < 1 ? GL_LINEAR : GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, iWindowScale() < 1 ? GL_LINEAR : GL_NEAREST);
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_REPLACE);
     // Determine format
     GLenum format = (img->channels == 4) ? GL_RGBA : GL_RGB;
@@ -1825,6 +1828,27 @@ void iShowSpeed(double x, double y)
 /* Frames per second to draw at most: 60, or IGRAPHICS_FPS from the environment (0 = no cap).
    Without a cap the idle loop redraws as fast as it can, which keeps a CPU core busy for nothing;
    with software rendering (a VM, a container, a streamed session) it starves everything else. */
+/* How big the window is compared with the game's own coordinates: 1 (default) or less, from
+   IGRAPHICS_SCALE in the environment. The game still draws in its own coordinates (1280x720 for
+   a 1280x720 window); OpenGL shrinks the picture and mouse positions are scaled back.
+   When LiveNiro streams the game to a phone (Run live sets LN_VIEWER=phone) it defaults to 0.5:
+   a quarter of the pixels to send, so a phone on mobile data gets twice the frames. */
+double iWindowScale()
+{
+    static double scale = -1;
+    if (scale < 0)
+    {
+        const char *env = getenv("IGRAPHICS_SCALE");
+        const char *viewer = getenv("LN_VIEWER");
+        scale = env ? atof(env) : (viewer && strcmp(viewer, "phone") == 0 ? 0.5 : 1.0);
+        if (scale <= 0.1 || scale > 1.0)
+            scale = 1.0;
+    }
+    return scale;
+}
+static inline int iWindowPx(int n) { return (int)(n * iWindowScale() + 0.5); }
+static inline int iGameX(int px) { return (int)(px / iWindowScale() + 0.5); }
+
 int iFrameRateCap()
 {
     static int cap = -1;
@@ -2004,8 +2028,8 @@ void mouseMoveHandlerFF(int mx, int my)
         return;
     }
 
-    iMouseX = mx;
-    iMouseY = iScreenHeight - my;
+    iMouseX = iGameX(mx);
+    iMouseY = iScreenHeight - iGameX(my);
     iMouseDrag(iMouseX, iMouseY);
     redraw();
 }
@@ -2017,8 +2041,8 @@ void mousePassiveMoveHandlerFF(int x, int y)
         // printf("Warning: Mouse move functionality is not enabled.\n");
         return;
     }
-    iMouseX = x;
-    iMouseY = iScreenHeight - y;
+    iMouseX = iGameX(x);
+    iMouseY = iScreenHeight - iGameX(y);
     iMouseMove(iMouseX, iMouseY);
     redraw();
 }
@@ -2027,14 +2051,14 @@ void mouseHandlerFF(int button, int state, int x, int y)
 {
     if (iMouseClick)
     {
-        iMouseX = x;
-        iMouseY = iScreenHeight - y;
+        iMouseX = iGameX(x);
+        iMouseY = iScreenHeight - iGameX(y);
         iMouseClick(button, state, iMouseX, iMouseY);
     }
     else if (iMouse)
     {
-        iMouseX = x;
-        iMouseY = iScreenHeight - y;
+        iMouseX = iGameX(x);
+        iMouseY = iScreenHeight - iGameX(y);
         iMouse(button, state, iMouseX, iMouseY);
     }
     else
@@ -2053,8 +2077,8 @@ void mouseWheelHandlerFF(int button, int dir, int x, int y)
         return;
     }
 
-    iMouseX = x;
-    iMouseY = iScreenHeight - y;
+    iMouseX = iGameX(x);
+    iMouseY = iScreenHeight - iGameX(y);
     iMouseWheel(dir, iMouseX, iMouseY);
     redraw();
 }
@@ -2124,6 +2148,15 @@ void iSetTransparentColor(int r, int g, int b, double a)
 
 void reshapeFF(int width, int height)
 {
+    if (iWindowScale() < 1)
+    {   // a scaled window: the game keeps its own size, the picture fills the window
+        glMatrixMode(GL_PROJECTION);
+        glLoadIdentity();
+        glOrtho(0.0, iScreenWidth, 0.0, iScreenHeight, -1.0, 1.0);
+        glViewport(0, 0, width, height);
+        redraw();
+        return;
+    }
     iScreenWidth = width;
     iScreenHeight = height;
     glMatrixMode(GL_PROJECTION);
@@ -2250,7 +2283,7 @@ void iWindowedMode(int width = 500, int height = 500, const char *title = "iGrap
     glutInitDisplayMode(GLUT_DOUBLE | GLUT_RGBA | GLUT_ALPHA | GLUT_MULTISAMPLE);
     glEnable(GLUT_MULTISAMPLE);
 
-    glutInitWindowSize(iScreenWidth, iScreenHeight);
+    glutInitWindowSize(iWindowPx(iScreenWidth), iWindowPx(iScreenHeight));
     glutInitWindowPosition(10, 10);
 
     glutCreateWindow(title);
@@ -2321,7 +2354,7 @@ void iOpenWindow(int width = 500, int height = 500, const char *title = "iGraphi
         {
             printf("ERROR: Game Mode not possible with %s\n", gameModeStr);
             // Fallback to normal window
-            glutInitWindowSize(iScreenWidth, iScreenHeight);
+            glutInitWindowSize(iWindowPx(iScreenWidth), iWindowPx(iScreenHeight));
             glutInitWindowPosition(10, 10);
 
             glutCreateWindow(title);
@@ -2329,7 +2362,7 @@ void iOpenWindow(int width = 500, int height = 500, const char *title = "iGraphi
     }
     else
     {
-        glutInitWindowSize(iScreenWidth, iScreenHeight);
+        glutInitWindowSize(iWindowPx(iScreenWidth), iWindowPx(iScreenHeight));
         glutInitWindowPosition(10, 10);
 
         glutCreateWindow(title);

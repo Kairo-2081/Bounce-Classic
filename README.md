@@ -259,6 +259,12 @@ The buttons hide again as soon as you press an arrow key. The name screen has it
 own on-screen keyboard, so you can enter your name for the leaderboard by tapping
 too (the leaderboard keeps the top 5 scores).
 
+**Playing live on a phone** (the **▶ Play it live** button): the game is drawn at half
+size for phones, so each frame is a quarter of the pixels to send over mobile data. It
+looks a little softer, and on a slow connection you get about twice the frames. Turn the
+phone sideways for a bigger picture. To pick the size yourself, set `IGRAPHICS_SCALE`
+(for example `0.75`); `1` is full size.
+
 ## Menus, saving and the leaderboard
 
 The main menu has buttons for starting a new game, loading a saved game, the leaderboard and help, plus an exit button.
