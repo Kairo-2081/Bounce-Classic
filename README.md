@@ -14,6 +14,9 @@ levels of blocks, spikes and spiders, then put your name on the leaderboard.
 ![Levels](https://img.shields.io/badge/levels-3-555555)
 ![Platforms](https://img.shields.io/badge/Linux%20%7C%20Windows-supported-blue)
 
+<a href="https://desktop-k2o54k0.tail3a969c.ts.net/run?repo=Kairo-2081/Bounce-Classic"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20it%20live-in%20your%20browser-ef476f?style=for-the-badge" alt="Play it live in your browser" /></a><br>
+<sub>Plays the real game in your browser through <a href="https://github.com/Kairo-2081/LiveNiro">LiveNiro</a>, with sound (tap the speaker button) and touch controls on phones.<br>It runs on the author's own PC, so it is online only when that PC is.</sub>
+
 [Screens](#screens) ·
 [Levels](#levels) ·
 [Flows](#flows) ·
