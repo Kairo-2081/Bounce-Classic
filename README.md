@@ -264,6 +264,17 @@ The main menu has buttons for starting a new game, loading a saved game, the lea
 - **Leaderboard**: `leaderboard.txt` holds one `Name score` line per player, best first. A player keeps only their best score, and the leaderboard screen shows the top five.
 - **Names**: the name prompt asks for a surname. Use a single word, because the leaderboard reads each line as one name followed by one score.
 
+
+### My scores
+
+**My scores** on the menu lists every game played since the game was opened, newest first:
+
+- each game's score, the level it reached, how it ended (finished, game over, or quit to the menu with Home) and how long it took;
+- your best game highlighted;
+- games played, best and average at the top.
+
+It is kept in memory only, so it starts empty every time the game opens. In LiveNiro's Run live, that means one visitor's session. The leaderboard (top 5, saved in `leaderboard.txt`) is the all-time record.
+
 ## Build and run
 
 Run all commands from the repository root. The game loads its images, fonts and sounds by relative path (`assets/...`).

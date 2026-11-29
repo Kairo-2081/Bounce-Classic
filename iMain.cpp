@@ -48,6 +48,9 @@ void draw_touch_rows(double left, double top);
 void draw_touch_tutorial();
 void phone_guide();
 void draw_menu();
+void session_game_start();
+void session_game_end(int how);
+void my_scores();
 void draw_level_overlay();
 void draw_name_keyboard();
 int name_key_at(int mx, int my);
@@ -81,6 +84,18 @@ int touch_mode = 0;       // 1 while the on-screen buttons are shown
 int touch_dir = 0;        // -1 rolling back, 1 rolling forward, 0 still
 int touch_tutorial = 0;   // 1 while the first-time tutorial card is on screen
 int touch_tutorial_seen = 0;
+// "My scores": every game played since the game was opened (one visitor's session in Run live).
+// Kept in memory only; the leaderboard is the all-time record.
+enum { END_FINISHED, END_GAME_OVER, END_QUIT };
+struct SessionGame { int score, level, how, seconds; };
+const int SESSION_MAX = 40;
+SessionGame session_games[SESSION_MAX];
+int session_count = 0;        // games recorded (the oldest are dropped past SESSION_MAX)
+int session_total = 0;        // games played in all, for numbering
+int session_playing = 0;      // a game is under way and not yet recorded
+int session_started_ms = 0;
+const int MY_SCORES_X = 110, MY_SCORES_Y = 28, MY_SCORES_W = 240, MY_SCORES_H = 64;   // menu button
+
 const int PHONE_BTN_X = 850, PHONE_BTN_Y = 95, PHONE_BTN_W = 300, PHONE_BTN_H = 85;   // menu button
 enum { TOUCH_NONE, TOUCH_LEFT, TOUCH_RIGHT, TOUCH_JUMP };
 const int TOUCH_R = 58;                          // button radius
@@ -286,6 +301,9 @@ void iDraw()
     else if(pressed ==6 ){
         gameover();
     }
+    else if(pressed == 9){
+        my_scores();
+    }
     else if(pressed == 8){
         phone_guide();
     }
@@ -334,7 +352,7 @@ void iKeyPress(unsigned char key)
     {
         case 'c':
             c = 1;
-            if (pressed == 4 || pressed == 6 || pressed == 7 || pressed == 8)
+            if (pressed == 4 || pressed == 6 || pressed == 7 || pressed == 8 || pressed == 9)
                 pressed = 1;
             break;
         case 'f':
@@ -363,6 +381,7 @@ void iSpecialKeyPress(unsigned char key)
     switch (key)
     {
     case GLUT_KEY_HOME:
+        if (pressed == 2) session_game_end(END_QUIT);
         pressed=1;
         break;
     case GLUT_KEY_END:
@@ -380,6 +399,95 @@ void iSpecialKeyPress(unsigned char key)
     default:
         break;
     }
+}
+
+void session_game_start()
+{
+    session_playing = 1;
+    session_started_ms = glutGet(GLUT_ELAPSED_TIME);
+}
+
+/* Records the game under way, once, however it ended. */
+void session_game_end(int how)
+{
+    if (!session_playing) return;
+    session_playing = 0;
+    if (session_count == SESSION_MAX) {                       // keep the newest SESSION_MAX
+        for (int i = 1; i < SESSION_MAX; i++) session_games[i - 1] = session_games[i];
+        session_count--;
+    }
+    SessionGame g;
+    g.score = score;
+    g.level = level;
+    g.how = how;
+    g.seconds = (glutGet(GLUT_ELAPSED_TIME) - session_started_ms) / 1000;
+    session_games[session_count++] = g;
+    session_total++;
+}
+
+/* The "My scores" screen: this session's games, newest first, the best one highlighted. */
+void my_scores()
+{
+    ui_backdrop();
+    ui_text(80, 620, "My scores", 64, UI_WHITE);
+    ui_text(80, 585, "Every game since you opened Bounce. They're cleared when you close it.", 24, UI_MUTED, 1.0, UI_FONT_THIN);
+    if (session_count == 0) {
+        ui_card(240, 250, 800, 200);
+        ui_text_center(640, 375, "No games yet this session", 40, UI_WHITE);
+        ui_text_center(640, 320, "Play one, and it shows up here.", 28, UI_MUTED, 1.0, UI_FONT_THIN);
+        ui_text_center(640, 40, "Tap, or press C, to go back", 26, UI_YELLOW);
+        return;
+    }
+    int best = 0, sum = 0;
+    for (int i = 0; i < session_count; i++) {
+        sum += session_games[i].score;
+        if (session_games[i].score > session_games[best].score) best = i;
+    }
+    // Summary tiles.
+    const char *labels[3] = {"GAMES", "BEST", "AVERAGE"};
+    char values[3][16];
+    snprintf(values[0], 16, "%d", session_total);
+    snprintf(values[1], 16, "%d", session_games[best].score);
+    snprintf(values[2], 16, "%d", sum / session_count);
+    for (int t = 0; t < 3; t++) {
+        double tx = 80 + t * 250;
+        ui_card(tx, 455, 220, 100);
+        ui_text(tx + 24, 518, labels[t], 22, t == 1 ? UI_YELLOW : UI_MUTED);
+        ui_text(tx + 24, 470, values[t], 44, UI_WHITE);
+    }
+    // The list, newest first; as many as fit.
+    ui_card(80, 90, 1120, 340);
+    ui_text(120, 392, "GAME", 20, UI_MUTED);
+    ui_text(260, 392, "SCORE", 20, UI_MUTED);
+    ui_text(450, 392, "LEVEL", 20, UI_MUTED);
+    ui_text(600, 392, "HOW IT ENDED", 20, UI_MUTED);
+    ui_text_right(1160, 392, "TIME", 20, UI_MUTED);
+    const char *how[3] = {"Finished!", "Game over", "Quit to menu"};
+    UiColor how_color[3] = {UI_TEAL, UI_PINK, UI_MUTED};
+    int shown = session_count < 6 ? session_count : 6;
+    for (int k = 0; k < shown; k++) {
+        int i = session_count - 1 - k;
+        const SessionGame &g = session_games[i];
+        double ry = 336 - k * 46;
+        if (i == best) {
+            ui_color(UI_YELLOW, 0.16);
+            ui_rrect(100, ry - 10, 1080, 42, 14);
+        }
+        char buf[32];
+        snprintf(buf, sizeof buf, "#%d", session_total - k);
+        ui_text(120, ry, buf, 28, UI_MUTED);
+        snprintf(buf, sizeof buf, "%d", g.score);
+        ui_text(260, ry, buf, 30, i == best ? UI_YELLOW : UI_WHITE);
+        if (i == best) ui_text(260 + iTextWidth(buf, UI_FONT, 30) + 12, ry + 4, "BEST", 18, UI_YELLOW);
+        snprintf(buf, sizeof buf, "%d of 3", g.level);
+        ui_text(450, ry, buf, 28, UI_WHITE, 1.0, UI_FONT_THIN);
+        ui_text(600, ry, how[g.how], 28, how_color[g.how]);
+        snprintf(buf, sizeof buf, "%d:%02d", g.seconds / 60, g.seconds % 60);
+        ui_text_right(1160, ry, buf, 28, UI_WHITE, 1.0, UI_FONT_THIN);
+    }
+    if (session_count > shown)
+        ui_text_center(640, 104, "Showing your latest 6 games", 20, UI_MUTED, 1.0, UI_FONT_THIN);
+    ui_text_center(640, 40, "Tap, or press C, to go back", 26, UI_YELLOW);
 }
 
 /* What sits over a level: the top bar, the save hint, and the "stuck" message. */
@@ -402,6 +510,10 @@ void draw_menu()
     ui_button(850, 218, 300, 78, "Help", UI_SECONDARY);
     ui_button(PHONE_BTN_X, PHONE_BTN_Y + 4, PHONE_BTN_W, 72, "Phone controls", UI_GHOST, 34);
     ui_button(1160, 20, 110, 50, "Exit", UI_GHOST, 28);
+    char mine[32];
+    if (session_total) snprintf(mine, sizeof mine, "My scores (%d)", session_total);
+    else snprintf(mine, sizeof mine, "My scores");
+    ui_button(MY_SCORES_X, MY_SCORES_Y, MY_SCORES_W, MY_SCORES_H, mine, UI_GHOST, 30);
     ui_text(110, 120, "Arrow keys to roll and jump  ·  mouse or touch for menus", 24, UI_MUTED, 1.0, UI_FONT_THIN);
 }
 
@@ -468,7 +580,7 @@ void iMouseClick(int button, int state, int mx, int my)
             return;
         }
         // Screens that wait for a key also continue with a tap, so they work on a phone.
-        if (pressed == 4 || pressed == 5 || pressed == 8) { pressed = 1; return; }
+        if (pressed == 4 || pressed == 5 || pressed == 8 || pressed == 9) { pressed = 1; return; }
         if (pressed == 2 && level == 3 && scoreIncrease == 0) { c = 1; return; }
         if (pressed == 2 && !(mx > 560 && mx < 630 && my > 645 && my < 715)) {
             if (!touch_mode) {                       // first tap: show the buttons
@@ -497,18 +609,28 @@ void iMouseClick(int button, int state, int mx, int my)
             if(mx> 850 && mx < 1150 && my > 595 && my <690) {
                 health = 100;
                 x = 0;
+                level = 1;            // a new game starts at level 1, not where the last one ended
+                y = floor_game;
+                aa = true;            // and shows the "you finished" screen again at the end
+                freeze_frame = 0;
                 pressed = 2;
                 score= 0;
+                session_game_start();
                 iInitializeSound();
                 sound = iPlaySound("assets/sounds/bgmusic.wav",true);
 
             }
             if(mx> 850 && mx < 1150 && my > 460 && my < 555 ){
+                aa = true;
                 pressed = 3;
+                session_game_start();
                 sound = iPlaySound("assets/sounds/bgmusic.wav",true);
             }
             if(mx> 850 && mx < 1150 && my > 335 && my < 430){
                 pressed = 4;
+            }
+            if(mx > MY_SCORES_X && mx < MY_SCORES_X + MY_SCORES_W && my > MY_SCORES_Y && my < MY_SCORES_Y + MY_SCORES_H){
+                pressed = 9;
             }
             if(mx> 850 && mx < 1150 && my > 210 && my < 300){
                 pressed = 5;
@@ -718,6 +840,7 @@ void Load_blocks(int n,int n1,int n2,int n3,coordinates*upblocks,coordinates*dow
 }
 
 void gameover() {
+    session_game_end(END_GAME_OVER);
     iStopSound(sound);
     pressed = 7;
     entering_name = 1;
@@ -893,6 +1016,7 @@ void Finished(int y1) {
             level++;
         }
         else if (level == 3) {
+            session_game_end(END_FINISHED);
             Take_name();
             show_score(aa);
         }
