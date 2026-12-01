@@ -32,33 +32,43 @@ eight worlds of rings, rubber, water, pumps, thorns and moving spikes.
 <b>1 · Main menu</b>
 </td>
 <td width="50%" valign="top" align="center">
-<img src=".liveniro/demo-02-leaderboard.gif" alt="2. Leaderboard, recorded by LiveNiro" width="100%"><br>
-<b>2 · Leaderboard</b>
+<img src=".liveniro/demo-02-levels.gif" alt="2. Levels, recorded by LiveNiro" width="100%"><br>
+<b>2 · Levels</b>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top" align="center">
-<img src=".liveniro/demo-03-help.gif" alt="3. Help, recorded by LiveNiro" width="100%"><br>
-<b>3 · Help</b>
+<img src=".liveniro/demo-03-leaderboard.gif" alt="3. Leaderboard, recorded by LiveNiro" width="100%"><br>
+<b>3 · Leaderboard</b>
 </td>
 <td width="50%" valign="top" align="center">
-<img src=".liveniro/demo-04-level-1.gif" alt="4. Level 1, recorded by LiveNiro" width="100%"><br>
-<b>4 · Level 1</b>
+<img src=".liveniro/demo-04-help.gif" alt="4. Help, recorded by LiveNiro" width="100%"><br>
+<b>4 · Help</b>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top" align="center">
-<img src=".liveniro/demo-05-level-2.gif" alt="5. Level 2, recorded by LiveNiro" width="100%"><br>
-<b>5 · Level 2</b>
+<img src=".liveniro/demo-05-level-1.gif" alt="5. Level 1, recorded by LiveNiro" width="100%"><br>
+<b>5 · Level 1</b>
 </td>
 <td width="50%" valign="top" align="center">
-<img src=".liveniro/demo-06-level-3.gif" alt="6. Level 3, recorded by LiveNiro" width="100%"><br>
-<b>6 · Level 3</b>
+<img src=".liveniro/demo-06-level-21.gif" alt="6. Level 21, recorded by LiveNiro" width="100%"><br>
+<b>6 · Level 21</b>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top" align="center">
+<img src=".liveniro/demo-07-level-45.gif" alt="7. Level 45, recorded by LiveNiro" width="100%"><br>
+<b>7 · Level 45</b>
+</td>
+<td width="50%" valign="top" align="center">
+<img src=".liveniro/demo-08-level-75.gif" alt="8. Level 75, recorded by LiveNiro" width="100%"><br>
+<b>8 · Level 75</b>
 </td>
 </tr>
 </table>
 <p align="center">
-  <a href=".liveniro/demo-tour.mp4"><b>▶ Watch the full walkthrough</b></a> (MP4 · 0:24 · chapters)
+  <a href=".liveniro/demo-tour.mp4"><b>▶ Watch the full walkthrough</b></a> (MP4 · 0:33 · chapters)
   <br><sub>Recorded automatically by <a href="https://github.com/Kairo-2081/LiveNiro">LiveNiro</a> on every push · <a href="https://desktop-k2o54k0.tail3a969c.ts.net/run?repo=Kairo-2081/Bounce-Classic"><b>▶ Run it live</b></a></sub>
 </p>
 <!-- liveniro:end -->
