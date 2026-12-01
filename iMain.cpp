@@ -11,6 +11,8 @@
  *   game/data.h     progress, the game to continue, the leaderboard and settings in data/
  *   ui.h            menus, panels and buttons
  */
+#include <dirent.h>
+#include <ctype.h>
 #include "iGraphics.h"
 #include "iSound.h"
 #include "iFont.h"
@@ -40,7 +42,6 @@ int touch_mode = 0, touch_dir = 0, touch_tutorial_seen = 0, jumpPulse = 0;
 const int TOUCH_Y = 92, TOUCH_R = 62, TOUCH_LEFT_X = 110, TOUCH_RIGHT_X = 290, TOUCH_JUMP_X = 1170;
 
 // sound
-int music = -1;
 
 // name entry after a game
 char player_name[40] = "";
@@ -56,11 +57,59 @@ double gameStartedAt = 0;
 enum { END_OVER, END_QUIT, END_DONE };
 
 /* ---- Sound ---------------------------------------------------------------------------------- */
+/* Background music. A song (mp3, ogg, wav or flac) put in the music/ folder plays on a loop in
+   place of the built-in tune; with several, the first by name is used. The folder is git-ignored,
+   so songs added there stay on this computer and are never pushed. The music streams from disk,
+   so a long song doesn't slow down starting the game. */
+Mix_Music *bgm = NULL;
+int bgmStarted = 0;
+char bgmName[96] = "";
+
+static int music_file_ok(const char *name)
+{
+    const char *dot = strrchr(name, '.');
+    if (!dot) return 0;
+    char ext[8] = "";
+    for (int i = 0; i < 7 && dot[i + 1]; i++) ext[i] = (char)tolower((unsigned char)dot[i + 1]);
+    return !strcmp(ext, "mp3") || !strcmp(ext, "ogg") || !strcmp(ext, "wav") || !strcmp(ext, "flac");
+}
+
+static int music_find(char *path, size_t n)
+{
+    DIR *d = opendir("music");
+    if (!d) return 0;
+    char best[256] = "";
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL)
+        if (e->d_name[0] != '.' && music_file_ok(e->d_name) && (!best[0] || strcmp(e->d_name, best) < 0))
+            snprintf(best, sizeof best, "%s", e->d_name);
+    closedir(d);
+    if (!best[0]) return 0;
+    snprintf(path, n, "music/%s", best);
+    snprintf(bgmName, sizeof bgmName, "%s", best);
+    char *dot = strrchr(bgmName, '.');
+    if (dot) *dot = 0;
+    return 1;
+}
+
 void sound_music()
 {
-    if (!gdata.sound) { if (music >= 0) iPauseSound(music); return; }
-    if (music < 0) music = iPlaySound("assets/sounds/bgmusic.wav", 1, 45);
-    else iResumeSound(music);
+    if (!gdata.sound) { if (bgmStarted) Mix_PauseMusic(); return; }
+    if (!bgmStarted) {
+        char path[300];
+        if (music_find(path, sizeof path)) {
+            bgm = Mix_LoadMUS(path);
+            if (!bgm) { printf("cannot play %s: %s\n", path, Mix_GetError()); bgmName[0] = 0; }
+        }
+        if (!bgm) bgm = Mix_LoadMUS("assets/sounds/bgmusic.wav");
+        if (bgm) {
+            Mix_VolumeMusic(MIX_MAX_VOLUME * 60 / 100);
+            Mix_PlayMusic(bgm, -1);
+            bgmStarted = 1;
+        }
+    } else {
+        Mix_ResumeMusic();
+    }
 }
 
 void sound_chime()
@@ -424,6 +473,11 @@ void draw_menu()
     ui_button(1150, 16, 110, 50, "Exit", UI_GHOST, 26);
     ui_round_button(1090, 41, 25, UI_NAVY_2);
     ui_speaker(1090, 41, gdata.sound, UI_WHITE);
+    if (bgmName[0] && gdata.sound) {
+        char np[128];
+        snprintf(np, sizeof np, "Now playing: %s", bgmName);
+        ui_text_right(1050, 30, np, 20, UI_WHITE, 0.85, UI_FONT_THIN);
+    }
     ui_text(120, 182, "Arrow keys or A / D to roll, Up / W / Space to jump, P to pause", 22, UI_MUTED, 1.0, UI_FONT_THIN);
 }
 
@@ -683,6 +737,7 @@ void iDraw()
         if (++loadingFrames > 2) {
             art_load();
             screen = SCR_MENU;
+            sound_music();
             const char *start = getenv("BOUNCE_LEVEL");   // for testing: start straight in a level
             if (start) new_game(atoi(start));
         }

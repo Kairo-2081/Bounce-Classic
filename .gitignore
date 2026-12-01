@@ -11,3 +11,7 @@ bin/opengl
 
 # player data written by the game (progress, saved game, leaderboard, settings)
 data/
+
+# your own background music (see music/README.txt)
+music/*
+!music/README.txt
