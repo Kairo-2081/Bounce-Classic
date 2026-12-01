@@ -15,9 +15,11 @@ const double PH_R_SMALL   = 0.45;         // ball radius in tiles
 const double PH_R_BIG     = 0.78;
 const double PH_JUMP      = 18.0;         // about 5 tiles high, like the original
 const double PH_JUMP_BIG  = 24.0;         // an inflated ball jumps much higher
-const double PH_RUN       = 7.5;          // top rolling speed
-const double PH_ACCEL     = 26.0;
+const double PH_RUN       = 7.5;          // top rolling speed, reached only after a run-up
+const double PH_CRUISE    = 4.2;          // the ball gets to this speed quickly...
+const double PH_ACCEL     = 18.0;
 const double PH_AIR_ACCEL = 20.0;
+const double PH_BUILD     = 4.0;          // ...and above it speeds up slowly, so it stays easy to steer
 const double PH_RUBBER    = 1.32;         // jump boost off rubber
 const double PH_POST_R    = 0.08;         // ring posts
 const double PH_RING_HALF = 1.0;          // a small ring spans two tiles
@@ -277,7 +279,13 @@ static int step_once(World &w, const Input &in)
     double acc = b.grounded ? PH_ACCEL : PH_AIR_ACCEL;
     double top = PH_RUN * (b.wet ? 0.8 : 1.0);
     if (dirIn) {
-        b.vx += dirIn * acc * dt;
+        double along = b.vx * dirIn;              // speed in the direction being pressed
+        if (along < 0) along = 0;
+        // on the ground: quick up to cruising speed, then a slow build; in the air the old,
+        // stronger steering stays so long leaps from short ledges still work
+        double a = b.grounded ? (along < PH_CRUISE ? acc : PH_BUILD) : acc;
+        if (b.vx * dirIn < 0) a = acc * 1.6;      // turning round is quick
+        b.vx += dirIn * a * dt;
         if (b.vx > top) b.vx = top;
         if (b.vx < -top) b.vx = -top;
     } else {

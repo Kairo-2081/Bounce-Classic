@@ -154,6 +154,8 @@ and the exit. All 80 levels pass.
 ## How to play
 
 - Roll and jump through every ring. When the last one is collected the exit opens and glows.
+- On the ground the ball gets up to a steady rolling speed quickly, then only speeds up slowly
+  while you hold the direction, so it stays easy to steer; long jumps want a run-up.
 - **Checkpoint** crystals turn green when you touch them; after a pop you come back there.
 - **Extra ball** bubbles give one more try. You start a game with 3 balls.
 - A **pump** makes the ball big: a big ball jumps much higher and floats up in water, but it
@@ -173,7 +175,7 @@ and the exit. All 80 levels pass.
 | Up arrow, W or Space | Jump; hold it to keep hopping, or to swim up in water |
 | P or Esc | Pause (Resume, Restart level, Main menu) |
 | R | Restart the level |
-| M | Sound on or off (also the speaker buttons) |
+| M | Music and sound on or off (also the speaker buttons) |
 | Home | Back to the main menu (your game stays saved to continue) |
 | End | Quit |
 | C | Back from the leaderboard, help and other screens |
@@ -195,6 +197,16 @@ keyboard.
 **Playing live on a phone** (the **▶ Play it live** button): the game is drawn at half size for
 phones, so each frame is a quarter of the pixels to send over mobile data. To pick the size
 yourself, set `IGRAPHICS_SCALE` (for example `0.75`); `1` is full size.
+
+## Background music
+
+To play your own song in the background, put it in the `music/` folder (mp3, ogg, wav or flac).
+It loops from the main menu onwards, the menu shows its name, and M or the speaker button turns
+it off. With several songs there, the first by file name is used; with none, the game plays its
+built-in tune.
+
+Everything in `music/` except its `README.txt` is git-ignored, so songs you add stay on your
+computer and are never pushed.
 
 ## Saving and the leaderboard
 
