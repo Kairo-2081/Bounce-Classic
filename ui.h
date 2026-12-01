@@ -1,11 +1,7 @@
 /*
- * ui.h: Bounce Classic's look. A modern flat style: a deep navy base, a bold palette of pink,
- * yellow and teal, rounded shapes, Antonio for text, and the original chalk logo.
- *
- * Everything is drawn with plain OpenGL shapes, so it costs almost nothing per frame (no large
- * images to draw every frame), which also keeps the game smooth when it is streamed.
- * Level pieces are drawn exactly on the collision boxes the game uses, so what you see is what
- * you hit.
+ * ui.h: Bounce Classic's look for menus, panels and the in-game bar. A modern flat style: a deep
+ * navy base, a bold palette of pink, yellow and teal, rounded shapes, Antonio for text, and the
+ * original chalk logo. Panels are see-through glass over the moving world scenery.
  */
 #pragma once
 
@@ -114,139 +110,6 @@ void ui_logo(double x, double y)
     iShowImage(x, y, "assets/images/ui/logo.png");
 }
 
-/* ---- Levels ---------------------------------------------------------------------------- */
-
-struct UiLevelTheme { UiColor sky, hills, hills_far; };
-
-UiLevelTheme ui_level_theme(int level)
-{
-    if (level == 2) return {{123, 92, 214}, {98, 70, 186}, {111, 82, 200}};
-    if (level == 3) return {{244, 162, 97}, {231, 111, 81}, {238, 137, 89}};
-    return {{78, 168, 222}, {52, 132, 190}, {64, 150, 207}};
-}
-
-/* Sky, two layers of hills that scroll slower than the level (parallax), and the ground. */
-void ui_level_background(int level, int scroll)
-{
-    UiLevelTheme t = ui_level_theme(level);
-    ui_color(t.sky);
-    iFilledRectangle(0, 0, 1280, 720);
-    for (int layer = 0; layer < 2; layer++)
-    {
-        ui_color(layer ? t.hills : t.hills_far);
-        double speed = layer ? 0.35 : 0.18, r = layer ? 230 : 300, spacing = layer ? 520 : 700;
-        double offset = fmod(scroll * speed, spacing);
-        for (double hx = -offset - spacing; hx < 1280 + spacing; hx += spacing)
-            iFilledCircle(hx + spacing / 2, layer ? -60 : 10, r, 60);
-    }
-    ui_color(UI_INK);
-    iFilledRectangle(0, 0, 1280, 65);                            // the floor the ball rolls on
-    ui_color(UI_YELLOW);
-    iFilledRectangle(0, 59, 1280, 6);
-}
-
-/* A block on its collision box; the accent edge marks the side the ball can stand on or hit. */
-void ui_block(double x, double y, double w, double h, int hanging)
-{
-    if (x > 1280 || x + w < 0) return;
-    ui_color(UI_INK, 0.25);
-    iFilledRectangle(x + 8, y - 8, w, h);                        // flat shadow
-    ui_color(UI_NAVY);
-    iFilledRectangle(x, y, w, h);
-    ui_color(UI_NAVY_2);
-    for (double sy = y + 34; sy < y + h - 10; sy += 40)         // quiet stripes for texture
-        iFilledRectangle(x + 12, sy, w - 24, 4);
-    ui_color(hanging ? UI_PINK : UI_YELLOW);
-    if (hanging) iFilledRectangle(x, y, w, 8);
-    else         iFilledRectangle(x, y + h - 8, w, 8);
-}
-
-/* A row of spikes filling its collision box. */
-void ui_spikes(double x, double y, double w, double h)
-{
-    if (x > 1280 || x + w < 0) return;
-    // Teeth about as wide as they are tall (at most 34 px wide); tall narrow boxes stack them.
-    int n = (int)(w / 34 + 0.999);
-    if (n < 1) n = 1;
-    double sw = w / n;
-    double th = sw * 1.3;
-    int rows = (int)(h / th);
-    if (rows < 1) rows = 1;
-    th = h / rows;
-    ui_color(UI_PINK);
-    for (int r = 0; r < rows; r++)
-        for (int i = 0; i < n; i++)
-        {
-            double px[3] = {x + i * sw, x + (i + 1) * sw, x + i * sw + sw / 2};
-            double py[3] = {y + r * th, y + r * th, y + (r + 1) * th};
-            iFilledPolygon(px, py, 3);
-        }
-    ui_color(UI_INK, 0.35);
-    iFilledRectangle(x, y, w, 5);
-}
-
-/* The finish: a pole with a waving checkered flag, in the space the old finish picture used. */
-void ui_finish(double x, double y, int frame)
-{
-    if (x > 1280 || x + 140 < 0) return;
-    ui_color(UI_WHITE);
-    iFilledRectangle(x + 10, y, 8, 183);
-    iFilledCircle(x + 14, y + 186, 8, 20);
-    for (int row = 0; row < 3; row++)
-        for (int col = 0; col < 5; col++)
-        {
-            double wave = sin((col + frame) * 1.2) * 4;
-            ui_color(((row + col) % 2) ? UI_INK : UI_WHITE);
-            iFilledRectangle(x + 18 + col * 22, y + 118 + row * 20 + wave, 22, 20);
-        }
-}
-
-/* The top bar: health as a bar, the sound toggle in the middle, the score on the right. */
-void ui_hud(int health, int score, int sound_on)
-{
-    ui_color(UI_NAVY);
-    iFilledRectangle(0, 620, 1280, 100);
-    ui_color(UI_INK, 0.5);
-    iFilledRectangle(0, 614, 1280, 6);
-
-    ui_text(28, 680, "HEALTH", 22, UI_MUTED);
-    ui_color(UI_INK);
-    ui_rrect(28, 638, 300, 30, 15);
-    UiColor bar = health > 60 ? UI_TEAL : health > 30 ? UI_YELLOW : UI_PINK;
-    if (health > 0)
-    {
-        ui_color(bar);
-        ui_rrect(28, 638, 300 * health / 100.0, 30, 15);
-    }
-    char hp[16];
-    snprintf(hp, sizeof hp, "%d", health);
-    ui_text(342, 638, hp, 32, UI_WHITE);
-
-    // Sound toggle, centred in its click box (560..630, 645..715).
-    ui_color(sound_on ? UI_TEAL : UI_PINK);
-    iFilledCircle(595, 680, 30, 40);
-    ui_color(UI_WHITE);
-    double sx[4] = {579, 589, 589, 579}, sy[4] = {672, 672, 688, 688};
-    iFilledPolygon(sx, sy, 4);
-    double cx[4] = {589, 601, 601, 589}, cy[4] = {672, 662, 698, 688};
-    iFilledPolygon(cx, cy, 4);
-    if (sound_on)
-    {
-        iFilledRectangle(606, 676, 4, 8);
-        iFilledRectangle(613, 671, 4, 18);
-    }
-    else
-    {
-        double lx[4] = {604, 608, 619, 615}, ly[4] = {668, 665, 692, 695};
-        iFilledPolygon(lx, ly, 4);
-    }
-
-    ui_text_right(1252, 680, "SCORE", 22, UI_MUTED);
-    char sc[16];
-    snprintf(sc, sizeof sc, "%d", score);
-    ui_text_right(1252, 632, sc, 44, UI_WHITE);
-}
-
 /* A small rounded label, used for hints over the level. */
 void ui_pill(double x, double y, const char *text, int size, UiColor bg, UiColor ink, double a = 0.85)
 {
@@ -259,4 +122,56 @@ void ui_pill(double x, double y, const char *text, int size, UiColor bg, UiColor
 void ui_pill_center(double cx, double y, const char *text, int size, UiColor bg, UiColor ink, double a = 0.85)
 {
     ui_pill(cx - (iTextWidth(text, UI_FONT, size) + 32) / 2.0, y, text, size, bg, ink, a);
+}
+
+/* A see-through glass panel, used over the moving scenery. */
+void ui_glass(double x, double y, double w, double h, double r = 24, double a = 0.72)
+{
+    ui_color(UI_INK, 0.30);
+    ui_rrect(x, y - 6, w, h, r);
+    ui_color(UI_NAVY, a);
+    ui_rrect(x, y, w, h, r);
+    double hl = h * 0.35 < 34 ? h * 0.35 : 34;
+    ui_color(UI_WHITE, 0.07);
+    ui_rrect(x + 3, y + h - 3 - hl, w - 6, hl, r - 3 < hl / 2 ? hl / 2 : r - 3);
+}
+
+/* A round icon button (pause, sound, back). */
+void ui_round_button(double cx, double cy, double r, UiColor fill)
+{
+    int hot = ui_hover(cx - r, cy - r, 2 * r, 2 * r);
+    ui_color(UI_INK, 0.35);
+    iFilledCircle(cx, cy - 4, r, 40);
+    ui_color(hot ? UI_YELLOW : fill);
+    iFilledCircle(cx, cy, r, 40);
+}
+
+/* Speaker glyph, crossed out when muted. */
+void ui_speaker(double cx, double cy, int on, UiColor ink)
+{
+    ui_color(ink);
+    double sx[4] = {cx - 14, cx - 6, cx - 6, cx - 14}, sy[4] = {cy - 6, cy - 6, cy + 6, cy + 6};
+    iFilledPolygon(sx, sy, 4);
+    double kx[4] = {cx - 6, cx + 4, cx + 4, cx - 6}, ky[4] = {cy - 6, cy - 15, cy + 15, cy + 6};
+    iFilledPolygon(kx, ky, 4);
+    if (on) { iFilledRectangle(cx + 8, cy - 4, 3, 8); iFilledRectangle(cx + 14, cy - 8, 3, 16); }
+    else { double lx[4] = {cx + 6, cx + 9, cx + 19, cx + 16}, ly[4] = {cy - 11, cy - 13, cy + 11, cy + 13}; iFilledPolygon(lx, ly, 4); }
+}
+
+/* Two bars for pause. */
+void ui_pause_glyph(double cx, double cy, UiColor ink)
+{
+    ui_color(ink);
+    iFilledRectangle(cx - 9, cy - 11, 6, 22);
+    iFilledRectangle(cx + 3, cy - 11, 6, 22);
+}
+
+/* A thin progress bar. */
+void ui_bar(double x, double y, double w, double h, double frac, UiColor c)
+{
+    if (frac < 0) frac = 0;
+    if (frac > 1) frac = 1;
+    ui_color(UI_INK, 0.6);
+    ui_rrect(x, y, w, h, h / 2);
+    if (frac > 0) { ui_color(c); ui_rrect(x, y, w * frac < h ? h : w * frac, h, h / 2); }
 }

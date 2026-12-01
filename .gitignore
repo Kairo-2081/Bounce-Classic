@@ -8,3 +8,6 @@ release
 demo
 MINGW
 bin/opengl
+
+# player data written by the game (progress, saved game, leaderboard, settings)
+data/

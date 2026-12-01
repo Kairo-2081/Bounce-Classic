@@ -20,45 +20,60 @@ jobs:
         with:
           # The "Run it live" link in the demo block: the author's self-hosted LiveNiro launcher.
           live-url: https://desktop-k2o54k0.tail3a969c.ts.net
-          # A full tour: every menu screen and all three levels. Levels 2 and 3 are
-          # reached by writing saved.txt and using Load Game after a restart.
+          # A full tour: the menu screens, then levels from four of the eight worlds. Later
+          # levels are reached by writing data/save.txt and pressing Continue after a restart.
           scenes: |
             ## Main menu
-            wait 2.5
+            wait 3
 
-            ## Leaderboard
-            click 1000 338
+            ## Levels
+            click 1025 224
             wait 3
             key c
 
+            ## Leaderboard
+            click 1025 320
+            wait 2.5
+            key c
+
             ## Help
-            click 1000 465
+            click 1025 416
             wait 3
+            key c
 
             ## Level 1
             restart
-            click 1000 80
+            click 1025 128
             move 1278 718
             hold Right 2.5
-            key Up
+            hold Up 0.3
             hold Right 2
-            key Up
+            hold Up 0.3
             hold Right 2
 
-            ## Level 2
-            sh printf '2 0 65 100 100' > saved.txt
+            ## Level 21
+            sh mkdir -p data && printf '21 3 0' > data/save.txt
             restart
-            click 1000 213
+            click 1025 128
             move 1278 718
             hold Right 2
-            key Up
+            hold Up 0.3
             hold Right 2.5
 
-            ## Level 3
-            sh printf '3 0 65 100 200' > saved.txt
+            ## Level 45
+            sh mkdir -p data && printf '45 3 0' > data/save.txt
             restart
-            click 1000 213
+            click 1025 128
             move 1278 718
             hold Right 2
-            key Up
+            hold Up 0.3
+            hold Right 2.5
+
+            ## Level 75
+            sh mkdir -p data && printf '75 3 0' > data/save.txt
+            restart
+            click 1025 128
+            move 1278 718
+            hold Right 2
+            hold Up 0.3
             hold Right 2.5

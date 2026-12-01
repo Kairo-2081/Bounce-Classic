@@ -6,20 +6,21 @@
 
 **Keep the ball bouncing.**
 
-A side-scrolling platform game in C++. Roll and jump a ball through three
-levels of blocks, spikes and spiders, then put your name on the leaderboard.
+A ball platformer in C++ in the spirit of the classic phone Bounce: 80 levels in
+eight worlds of rings, rubber, water, pumps, thorns and moving spikes.
 
 ![C++](https://img.shields.io/badge/C%2B%2B-iGraphics-00599c?logo=cplusplus&logoColor=white)
 ![OpenGL](https://img.shields.io/badge/OpenGL-GLUT%20%2B%20SDL2-5586a4?logo=opengl&logoColor=white)
-![Levels](https://img.shields.io/badge/levels-3-555555)
+![Levels](https://img.shields.io/badge/levels-80-555555)
+![Version](https://img.shields.io/badge/version-2-ef476f)
 ![Platforms](https://img.shields.io/badge/Linux%20%7C%20Windows-supported-blue)
 
 <a href="https://desktop-k2o54k0.tail3a969c.ts.net/run?repo=Kairo-2081/Bounce-Classic"><img src="https://img.shields.io/badge/%E2%96%B6%20Play%20it%20live-in%20your%20browser-ef476f?style=for-the-badge" alt="Play it live in your browser" /></a><br>
 <sub>Plays the real game in your browser through <a href="https://github.com/Kairo-2081/LiveNiro">LiveNiro</a>, with sound (tap the speaker button) and touch controls on phones.<br>It runs on the author's own PC, so it is online only when that PC is.</sub>
 
 [Screens](#screens) ·
-[Levels](#levels) ·
-[Flows](#flows) ·
+[Worlds](#worlds-and-levels) ·
+[How to play](#how-to-play) ·
 [Controls](#controls) ·
 [Build and run](#build-and-run)
 
@@ -64,233 +65,156 @@ levels of blocks, spikes and spiders, then put your name on the leaderboard.
 
 </div>
 
-Bounce Classic is a one-file game, `iMain.cpp`, built on the iGraphics
-library. You steer a ball to the right across a scrolling level, jumping onto
-and under blocks and dodging spikes and spiders. Health starts at 100 for each
-level, the score follows your progress, and the best scores are kept in a
-leaderboard file. The game window is titled "Bounce Classico".
+Bounce Classic is a ball platformer built on the iGraphics library. You roll and jump a
+red ball through a level, pass through every ring to open the exit, and roll into it. Pumps
+make the ball big (it floats and jumps higher), deflators shrink it again, rubber launches it,
+water lets a small ball sink and a big one float, and thorns and moving spikes pop it.
+
+This is **version 2**. [Version 1](https://github.com/Kairo-2081/Bounce-Classic/releases/tag/v1.0),
+the original three-level game, is kept as a release.
 
 ## At a glance
 
 | | |
 | --- | --- |
-| **What it is** | A 2D side-scrolling platformer in C++ on iGraphics (OpenGL, GLUT, SDL2) |
-| **Levels** | 3, each with its own blocks, spikes and spiders |
-| **Health** | 100 at the start of every level; spikes and spiders cost 10 per tick |
-| **Score** | Moving right adds points, moving left takes them away, and it carries across levels |
-| **Persistence** | `saved.txt` for one saved game, `leaderboard.txt` for the top scores |
-| **Window** | Fixed 1280 x 720 |
+| **What it is** | A 2D ball platformer in C++ on iGraphics (OpenGL, GLUT, SDL2) |
+| **Levels** | 80, in eight worlds of ten. Levels 1 to 11 follow the layouts of the original phone Bounce |
+| **Goal** | Collect every ring to open the exit, then reach it |
+| **Balls** | 3 at the start of a game; extra-ball bubbles add more, and checkpoints save your place |
+| **Saving** | Progress, the game to continue, the leaderboard and settings in `data/` |
+| **Window** | 1280 x 720 |
 | **Platforms** | Linux (`runner.sh`) and Windows (`runner.bat`, MinGW) |
 
-## Contents
-
-- [At a glance](#at-a-glance)
-- [Screens](#screens)
-- [Levels](#levels)
-- [Gameplay](#gameplay)
-- [Flows](#flows)
-- [Controls](#controls)
-- [Menus, saving and the leaderboard](#menus-saving-and-the-leaderboard)
-- [Build and run](#build-and-run)
-- [Built with](#built-with)
-- [Project layout](#project-layout)
-- [Notes](#notes)
-- [Status](#status)
-- [Credits](#credits)
-
 ## Screens
-
-These are the game's own menu screens, taken from `assets/images/bg/`. They are
-the artwork the game draws, not captures of live play: gameplay needs a display with
-OpenGL, which was not available when this README was written.
 
 <table>
 <tr>
 <td width="50%" valign="top">
-<img src="./.github/assets/readme/bounce-help.jpg" alt="Help screen listing the controls and the goal of the game" width="100%" />
-<p><b>Help.</b> The in-game guide to the controls and the goal.</p>
+<img src="./.github/assets/readme/v2-menu.jpg" alt="Main menu over the moving world scenery" width="100%" />
+<p><b>Main menu.</b> Continue, a new game, the level picker, the leaderboard and help, over scenery that cycles through the worlds.</p>
 </td>
 <td width="50%" valign="top">
-<img src="./.github/assets/readme/bounce-leaderboard.jpg" alt="Leaderboard screen with the top scores" width="100%" />
-<p><b>Leaderboard.</b> Names and scores, best first. Only the top five are shown.</p>
+<img src="./.github/assets/readme/v2-levels.jpg" alt="Level picker with world tabs and ten level cards" width="100%" />
+<p><b>Levels.</b> Pick any unlocked level; cards show your best score.</p>
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-<img src="./.github/assets/readme/bounce-name-entry.jpg" alt="Name entry screen with the on-screen keyboard, shown after a game over or a finish" width="100%" />
-<p><b>Name entry.</b> The backdrop for typing your name after a game over or a finished run.</p>
+<img src="./.github/assets/readme/v2-level-1.jpg" alt="Level 1, Sunrise Meadows" width="100%" />
+<p><b>Level 1, Sunrise Meadows.</b> The first original level.</p>
 </td>
 <td width="50%" valign="top">
-<img src="./.github/assets/readme/bounce-home.jpg" alt="Main menu" width="100%" />
-<p><b>Main menu.</b> New Game, Load Game, Leaderboard, Help and Exit, clicked with the mouse.</p>
+<img src="./.github/assets/readme/v2-level-21.jpg" alt="Level 21, Moonlit Forest" width="100%" />
+<p><b>Level 21, Moonlit Forest.</b></p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="./.github/assets/readme/v2-level-45.jpg" alt="Level 45, Coral Lagoon" width="100%" />
+<p><b>Level 45, Coral Lagoon.</b></p>
+</td>
+<td width="50%" valign="top">
+<img src="./.github/assets/readme/v2-help.jpg" alt="Help screen with every item explained" width="100%" />
+<p><b>Help.</b> Every item and hazard, with the art the game uses.</p>
 </td>
 </tr>
 </table>
 
-## Levels
+## Worlds and levels
 
-Each level is one long horizontal map, 10,000 to 13,000 pixels wide, that scrolls past a
-1280-pixel window. The strips below are drawn from the game's own coordinate tables in
-`iMain.cpp` (upper and lower blocks, spikes, spiders and the finish flag), scaled down to fit,
-so they match the levels exactly.
+| World | Levels | Scenery | What it leans on |
+| --- | --- | --- | --- |
+| 1 Sunrise Meadows | 1 to 10 | Morning hills and trees | The original levels |
+| 2 Golden Canyon | 11 to 20 | Sunset mesas | Level 11 (the last original), pillars and ramps |
+| 3 Moonlit Forest | 21 to 30 | Night pines under the moon | Low ceilings with thorns, the first moving spikes |
+| 4 Frost Peaks | 31 to 40 | Snowy mountains | Rubber launches and walls |
+| 5 Coral Lagoon | 41 to 50 | Sea, islands and palms | Pools to swim, big-ball floating |
+| 6 Neon Skyline | 51 to 60 | City lights at night | Moving spikes and big-ball passages |
+| 7 Ember Volcano | 61 to 70 | An erupting volcano | Thorn fields and everything so far |
+| 8 Aurora Heights | 71 to 80 | Northern lights | The longest, three-floor levels |
 
-**Level 1**
+Levels 1 to 11 keep the block, ring and item layouts of the eleven original Bounce levels.
+Levels 12 to 80 are built by `tools/make_levels.py` from hand-made sections and get longer and
+harder: from one floor to three stacked floors, with more thorns, spikes and big-ball parts.
 
-<img src="./.github/assets/readme/bounce-level-1.jpg" alt="Level 1 map: a long strip of blocks above and below the path" width="100%" />
+**Every level is checked to be finishable.** `tools/levelcheck.cpp` runs the game's own
+physics and searches every way of holding left, right and jump until it has reached every ring
+and the exit. All 80 levels pass.
 
-**Level 2**
+## How to play
 
-<img src="./.github/assets/readme/bounce-level-2.jpg" alt="Level 2 map: a long strip with a different block layout" width="100%" />
-
-**Level 3**
-
-<img src="./.github/assets/readme/bounce-level-3.jpg" alt="Level 3 map: the longest and tallest strip" width="100%" />
-
-## Gameplay
-
-- The ball rolls across a scrolling level. Move right to progress; jump to get onto or under blocks.
-- Each of the three levels has its own layout of upper and lower blocks, spikes and spiders.
-- You start every level with 100 health. Touching a spike or a spider costs 10 health per tick, and the game ends when health reaches 0.
-- Moving right adds to your score and moving left takes points away.
-- Reaching the end of a level moves you to the next one with health refilled. Your score carries over.
-- Finish level 3 to see the "Congratulations" screen with your final score.
-- After a game over or a finish, you type a name and your score goes to the leaderboard.
-
-## Flows
-
-### Screens
-
-Every screen is one value of the `pressed` variable, and `iDraw()` draws whichever
-one is active.
-
-```mermaid
-stateDiagram-v2
-    [*] --> Loading
-    Loading --> Home: timer fires
-    Home --> Playing: New Game
-    Home --> Playing: Load Game, reads saved.txt
-    Home --> Leaderboard
-    Home --> Help
-    Leaderboard --> Home: C
-    Help --> Home: Home key
-    Playing --> Home: Home key
-    Playing --> NameEntry: health 0, or level 3 finished
-    NameEntry --> Home: Enter, saves the score
-    Playing --> [*]: End key, saves and quits
-```
-
-### Level progression
-
-```mermaid
-flowchart LR
-    S([New game]) --> L1[Level 1<br/>health 100]
-    L1 -- reach the end --> L2[Level 2<br/>health refilled]
-    L2 -- reach the end --> L3[Level 3<br/>health refilled]
-    L3 -- reach the end --> W[Congratulations<br/>final score]
-    W -- C --> N[Enter your name]
-    L1 -- health 0 --> N
-    L2 -- health 0 --> N
-    L3 -- health 0 --> N
-    N -- Enter --> LB[(leaderboard.txt)]
-    LB --> H([Main menu])
-```
-
-### One frame of play
-
-```mermaid
-flowchart TD
-    A[iDraw] --> B[Draw level background and blocks]
-    B --> C[Draw spikes and spiders]
-    C --> D{Touching a spike<br/>or a spider?}
-    D -- yes --> E[health -= 10]
-    D -- no --> F[Apply gravity and jump]
-    E --> G{health == 0?}
-    G -- yes --> H[Go to name entry]
-    G -- no --> F
-    F --> I{Past the level end?}
-    I -- yes --> J[Next level, or finish]
-    I -- no --> K[Next frame]
-```
-
-### Saving and the leaderboard
-
-```mermaid
-sequenceDiagram
-    participant P as Player
-    participant G as iMain.cpp
-    participant S as saved.txt
-    participant L as leaderboard.txt
-    P->>G: End key
-    G->>S: write level x y health score
-    P->>G: Load Game
-    G->>S: read level x y health score
-    S-->>G: restore the run
-    P->>G: Enter after typing a name
-    G->>L: update best score, keep sorted
-    P->>G: Leaderboard
-    L-->>G: read the top five
-```
+- Roll and jump through every ring. When the last one is collected the exit opens and glows.
+- **Checkpoint** crystals turn green when you touch them; after a pop you come back there.
+- **Extra ball** bubbles give one more try. You start a game with 3 balls.
+- A **pump** makes the ball big: a big ball jumps much higher and floats up in water, but it
+  can't squeeze through one-tile gaps. A **deflator** makes it small again.
+- **Rubber** blocks bounce you far higher than a normal jump.
+- In **water** a small ball sinks slowly (hold jump to swim up) and can jump off the surface.
+- **Thorns** and **moving spikes** pop the ball.
+- **High jump** and **Float** power-ups last twelve seconds.
+- Points: 500 per ring and checkpoint, 1,000 per extra ball, 250 per power-up and 5,000 for each
+  level cleared. Your score carries from level to level.
 
 ## Controls
 
 | Input | Action |
 | --- | --- |
-| Left / Right arrow | Move left / right |
-| Up arrow | Jump (only while on the ground) |
-| Mouse | Click the main menu buttons; click the speaker icon during play to switch sound on or off |
-| Home | Return to the main menu |
-| End | Save your progress to `saved.txt` and quit |
-| C | Continue from the score screen, or leave the leaderboard and game-over screens |
-| Letters, space, Backspace, Enter | Type, edit and submit your name |
+| Left / Right arrow, or A / D | Roll |
+| Up arrow, W or Space | Jump; hold it to keep hopping, or to swim up in water |
+| P or Esc | Pause (Resume, Restart level, Main menu) |
+| R | Restart the level |
+| M | Sound on or off (also the speaker buttons) |
+| Home | Back to the main menu (your game stays saved to continue) |
+| End | Quit |
+| C | Back from the leaderboard, help and other screens |
+| Left / Right on the level screen | Change world |
 
-**On a phone or tablet** (or with only a mouse), tap the screen during a level and
-three buttons appear. The first time, a short tutorial card explains them; the main
-menu's **Phone controls** button shows the same guide anytime.
+**On a phone or tablet** (or with only a mouse), tap the screen during a level and three
+buttons appear. The first time, a short card explains them; the menu's **Phone controls**
+button shows the same guide anytime.
 
 | Touch | Action |
 | --- | --- |
-| ▶ Front | The ball keeps rolling forward; tap it again to stop |
-| ◀ Back | Roll backward; tap it again to stop |
+| ▶ Forward | Keep rolling right; tap again to stop |
+| ◀ Back | Keep rolling left; tap again to stop |
 | ▲ Jump, or a tap anywhere else | Jump |
-| A tap while the screen is frozen | Continue (what `F` does) |
-| A tap on Help, the leaderboard, the guide or the final score screen | Back to the menu, or continue |
 
-The buttons hide again as soon as you press an arrow key. The name screen has its
-own on-screen keyboard, so you can enter your name for the leaderboard by tapping
-too (the leaderboard keeps the top 5 scores).
+The buttons hide again as soon as you use the keyboard. The name screen has its own on-screen
+keyboard.
 
-**Playing live on a phone** (the **▶ Play it live** button): the game is drawn at half
-size for phones, so each frame is a quarter of the pixels to send over mobile data. It
-looks a little softer, and on a slow connection you get about twice the frames. Turn the
-phone sideways for a bigger picture. To pick the size yourself, set `IGRAPHICS_SCALE`
-(for example `0.75`); `1` is full size.
+**Playing live on a phone** (the **▶ Play it live** button): the game is drawn at half size for
+phones, so each frame is a quarter of the pixels to send over mobile data. To pick the size
+yourself, set `IGRAPHICS_SCALE` (for example `0.75`); `1` is full size.
 
-## Menus, saving and the leaderboard
+## Saving and the leaderboard
 
-The main menu has buttons for starting a new game, loading a saved game, the leaderboard and help, plus an exit button.
+Everything the game remembers is in the `data/` folder, which it creates on first run (and which
+git ignores):
 
-- **Save and load**: pressing End writes `level x y health score` to `saved.txt`. Load Game reads that file and resumes from it.
-- **Leaderboard**: `leaderboard.txt` holds one `Name score` line per player, best first. A player keeps only their best score, and the leaderboard screen shows the top five.
-- **Names**: the name prompt asks for a surname. Use a single word, because the leaderboard reads each line as one name followed by one score.
+| File | What it holds |
+| --- | --- |
+| `data/progress.txt` | The highest level unlocked and your best score on each level |
+| `data/save.txt` | The game to continue: level, balls left and score when that level began |
+| `data/leaderboard.txt` | The ten best games: score, level reached and name |
+| `data/settings.txt` | Sound on or off |
 
-
-### My scores
-
-**My scores** on the menu lists every game played since the game was opened, newest first:
-
-- each game's score, the level it reached, how it ended (finished, game over, or quit to the menu with Home) and how long it took;
-- your best game highlighted;
-- games played, best and average at the top.
-
-It is kept in memory only, so it starts empty every time the game opens. In LiveNiro's Run live, that means one visitor's session. The leaderboard (top 5, saved in `leaderboard.txt`) is the all-time record.
+- A game is saved each time a level starts, so **Continue** on the menu picks it up after you
+  leave with Home or close the window.
+- When a game ends (out of balls, or after level 80) and its score makes the top ten, you type a
+  name for the leaderboard. Names can have spaces.
+- **My scores** lists the games played since the window opened, newest first.
+- Version 1's files (`leaderboard.txt`, `saved.txt` and `saves/names.txt`) are left as they
+  were. Version 2 never reads or writes them, so it starts with an empty leaderboard.
 
 ## Build and run
 
-Run all commands from the repository root. The game loads its images, fonts and sounds by relative path (`assets/...`).
+Run all commands from the repository root. The game loads its levels, images, fonts and sounds by
+relative path (`assets/...`).
 
 ### Linux
 
-Install the SDL2, SDL2_mixer, FreeGLUT, FreeType and OpenGL development packages. On Debian or Ubuntu that is roughly:
+Install the SDL2, SDL2_mixer, FreeGLUT, FreeType and OpenGL development packages. On Debian or
+Ubuntu that is roughly:
 
 ```bash
 sudo apt install build-essential libsdl2-dev libsdl2-mixer-dev freeglut3-dev libfreetype-dev libglu1-mesa-dev
@@ -304,48 +228,53 @@ chmod +x build.sh runner.sh
 ./build.sh           # build only
 ```
 
-Both scripts take an optional source file as an argument and default to `iMain.cpp`.
+To start straight in a level while testing, set `BOUNCE_LEVEL`, for example
+`BOUNCE_LEVEL=45 ./bin/opengl`.
 
 ### Windows
 
-`build.bat` and `runner.bat` call a MinGW compiler from a folder named `MINGW` next to them. That folder is git-ignored, so it is not in this repository: add a MinGW toolchain there first. The SDL2, FreeGLUT and FreeType DLLs the game needs are already in `bin/`. An `iGraphics.cbp` Code::Blocks project is also included.
+`build.bat` and `runner.bat` call a MinGW compiler from a folder named `MINGW` next to them.
+That folder is git-ignored, so it is not in this repository: add a MinGW toolchain there first.
+The SDL2, FreeGLUT and FreeType DLLs the game needs are already in `bin/`.
 
-## Built with
+### The tools
 
-- **C++** for the whole game, in a single `iMain.cpp`
-- **iGraphics** (OpenGL, GLUT) for drawing and input
-- **SDL2 and SDL2_mixer** for sound
-- **FreeType** for the fonts
+```bash
+python3 tools/make_art.py                    # redraws every picture in assets/images/v2
+g++ -O2 -o /tmp/levelcheck tools/levelcheck.cpp
+/tmp/levelcheck assets/levels/*.txt          # proves each level can be finished
+python3 tools/make_levels.py 12 80           # rebuilds levels 12..80 (needs /tmp/levelcheck)
+```
+
+`make_art.py` needs Python 3 with Pillow and numpy.
 
 ## Project layout
 
 ```text
 .
-├── iMain.cpp            The game: setup, drawing, input, collisions, saving and the leaderboard
-├── assets/              fonts/, images/ (bg, levels, sprites) and sounds/
-├── leaderboard.txt      Top scores, one "Name score" per line
-├── saved.txt            Saved game: level x y health score
+├── iMain.cpp             The game: screens, game flow, input
+├── game/
+│   ├── level.h           Reads a level file
+│   ├── physics.h         How the ball moves, bounces, floats and pops (shared with the checker)
+│   ├── art.h             Draws a level: scenery, tiles, water, items, the ball
+│   └── data.h            Progress, the saved game, the leaderboard and settings in data/
+├── ui.h                  Menus, panels, buttons and the in-game bar
+├── assets/
+│   ├── levels/           level01.txt .. level80.txt (the format is described in game/level.h)
+│   ├── images/v2/        Version 2's pictures, made by tools/make_art.py
+│   └── fonts/, sounds/, images/ui/   Fonts, sounds and the logo
+├── tools/                make_art.py, make_levels.py, levelcheck.cpp
 ├── iGraphics.h, iSound.h, iFont.h   iGraphics library headers
-├── build.sh, runner.sh  Linux build and run scripts
+├── build.sh, runner.sh   Linux build and run scripts
 ├── build.bat, runner.bat, release.bat   Windows scripts
-├── iGraphics.cbp        Code::Blocks project
-├── bin/                 Windows runtime DLLs (and build output)
-├── OpenGL/, include/, lib/, libexec/, mingw32/, share/, var/   Bundled headers, libraries and toolchain files from the iGraphics template
-└── examples/, tests/    iGraphics demo programs and test scripts
+├── leaderboard.txt, saved.txt, saves/   Version 1's data, kept but unused
+└── OpenGL/, include/, lib/, libexec/, mingw32/, share/, var/, bin/   Bundled iGraphics template and toolchain files
 ```
-
-Most of the roughly 2,300 tracked files belong to the bundled iGraphics template and toolchain. The game itself is `iMain.cpp` plus `assets/`.
-
-## Notes
-
-- Load Game opens `saved.txt` without checking that it exists, so keep that file in the project folder.
-- Names are stored as a single word. A name with a space is not read back correctly from `leaderboard.txt`.
-- The window is fixed at 1280 x 720.
-
-## Status
-
-Finished as a university project. The three levels, saving, the leaderboard and the menus all work from the code as written, and the known quirks are listed under Notes.
 
 ## Credits
 
-The graphics, input and sound layer is the iGraphics library (v0.6.0 in `iGraphics.h`) by Mahir Labib Dihan, see [github.com/mahirlabibdihan](https://github.com/mahirlabibdihan). Check the upstream project for the library's terms; this repository has no license file of its own.
+- Levels 1 to 11 recreate the layouts of the eleven levels of the original Bounce for Nokia
+  phones. All of the art in version 2 is new, drawn by `tools/make_art.py`.
+- The graphics, input and sound layer is the iGraphics library (v0.6.0 in `iGraphics.h`) by
+  Mahir Labib Dihan, see [github.com/mahirlabibdihan](https://github.com/mahirlabibdihan). Check
+  the upstream project for the library's terms; this repository has no license file of its own.
