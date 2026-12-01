@@ -722,6 +722,19 @@ void draw_done()
     ui_button(490, 220, BTN_W, BTN_H, "Main menu", UI_PRIMARY);
 }
 
+/* The pointer, drawn over everything. While a level is running it fades out once the mouse
+   has been still for a moment, so it never sits on top of the ball. Hidden on touch screens. */
+void draw_cursor(double now)
+{
+    if (touch_mode) return;
+    double alpha = 1.0;
+    if (screen == SCR_PLAY && overlay == OV_NONE) {
+        double idle = now - ui_mouse_ms;
+        alpha = idle < 1500 ? 1.0 : 1.0 - (idle - 1500) / 400.0;
+    }
+    ui_cursor(alpha);
+}
+
 /* ---- iDraw ----------------------------------------------------------------------------------- */
 void iDraw()
 {
@@ -729,6 +742,9 @@ void iDraw()
     double dt = clockMs ? (now - clockMs) / 1000.0 : 1.0 / 60;
     if (dt > 0.1) dt = 0.1;
     clockMs = now;
+    static int cursorHidden = 0;
+    if (!cursorHidden) { iHideCursor(); cursorHidden = 1; }   // the game draws its own, see draw_cursor()
+    ui_hot_any = 0;
     iClear();
     if (screen == SCR_LOADING) {
         ui_backdrop();
@@ -764,6 +780,7 @@ void iDraw()
         break;
     default: break;
     }
+    draw_cursor(now);
 }
 
 /* ---- Input ----------------------------------------------------------------------------------- */
@@ -906,10 +923,12 @@ void iMouseMove(int mx, int my)
 {
     ui_mouse_x = mx;
     ui_mouse_y = my;
+    ui_mouse_ms = glutGet(GLUT_ELAPSED_TIME);
 }
 
 void iMouseDrag(int mx, int my)
 {
     ui_mouse_x = mx;
     ui_mouse_y = my;
+    ui_mouse_ms = glutGet(GLUT_ELAPSED_TIME);
 }
