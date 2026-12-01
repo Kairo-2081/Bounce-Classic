@@ -21,6 +21,8 @@ const char *UI_FONT      = "assets/fonts/Antonio-Bold.ttf";
 const char *UI_FONT_THIN = "assets/fonts/Antonio.ttf";
 
 int ui_mouse_x = -1, ui_mouse_y = -1;   // kept up to date by iMouseMove, for hover effects
+int ui_hot_any = 0;                     // set when anything under the mouse reacts to it this frame
+double ui_mouse_ms = 0;                 // when the mouse last moved (glutGet(GLUT_ELAPSED_TIME))
 
 void ui_color(UiColor c, double a = 1.0) { iSetTransparentColor(c.r, c.g, c.b, a); }
 
@@ -47,7 +49,44 @@ void ui_rrect(double x, double y, double w, double h, double r)
 
 int ui_hover(double x, double y, double w, double h)
 {
-    return ui_mouse_x >= x && ui_mouse_x <= x + w && ui_mouse_y >= y && ui_mouse_y <= y + h;
+    int hot = ui_mouse_x >= x && ui_mouse_x <= x + w && ui_mouse_y >= y && ui_mouse_y <= y + h;
+    if (hot) ui_hot_any = 1;
+    return hot;
+}
+
+/* The game's own pointer: a large white arrow with a dark outline, so it shows on every
+   background. Over something clickable it turns yellow and gets a ring. Drawn last each frame. */
+void ui_cursor_shape(double x, double y, double dx, double dy)
+{
+    const double k = 1.35;   // arrow size; 1.0 is about 21 x 37 game pixels
+    double hx[3] = {x + dx, x + dx, x + dx + 21 * k};
+    double hy[3] = {y + dy, y + dy - 30 * k, y + dy - 22 * k};
+    double sx[4] = {x + dx + 6 * k, x + dx + 11 * k, x + dx + 18 * k, x + dx + 13 * k};
+    double sy[4] = {y + dy - 20 * k, y + dy - 22 * k, y + dy - 35 * k, y + dy - 37 * k};
+    iFilledPolygon(hx, hy, 3);   // the head and the stem are each convex,
+    iFilledPolygon(sx, sy, 4);   // so GL_POLYGON fills them correctly
+}
+
+void ui_cursor(double alpha)
+{
+    if (ui_mouse_x < 0 || alpha <= 0.01) return;
+    double x = ui_mouse_x, y = ui_mouse_y;
+    if (ui_hot_any) {
+        ui_color(UI_YELLOW, 0.35 * alpha);
+        iFilledCircle(x, y, 22, 40);
+        ui_color(UI_INK, 0.85 * alpha);
+        for (double r = 22; r <= 25; r += 1) iCircle(x, y, r, 48);     // dark edge, so the ring shows on yellow too
+        ui_color(UI_YELLOW, alpha);
+        for (double r = 19; r <= 22; r += 1) iCircle(x, y, r, 48);
+    }
+    ui_color(UI_INK, 0.30 * alpha);
+    ui_cursor_shape(x, y, 4, -5);                                  // soft drop shadow
+    ui_color(UI_INK, alpha);
+    const double o = 3.0;
+    double ox[8] = {-o, o, 0, 0, -o, o, -o, o}, oy[8] = {0, 0, -o, o, -o, -o, o, o};
+    for (int i = 0; i < 8; i++) ui_cursor_shape(x, y, ox[i], oy[i]);   // dark outline
+    ui_color(ui_hot_any ? UI_YELLOW : UI_WHITE, alpha);
+    ui_cursor_shape(x, y, 0, 0);
 }
 
 void ui_text(double x, double y, const char *text, int size, UiColor c, double a = 1.0, const char *font = UI_FONT)
@@ -176,8 +215,8 @@ double ui_box(double x, double y, double w, double h, double r, int style, int h
     double lift = hot ? 3 : 0;
     ui_shadow(x, y, w, h, r, 12, hot ? 0.5 : 0.38, -depth - 2);
     if (hot) {
-        ui_color(st.top, 0.22);
-        ui_rrect(x - 5, y + lift - 5 - depth, w + 10, h + depth + 10, r + 5);
+        ui_color(st.top, 0.40);
+        ui_rrect(x - 6, y + lift - 6 - depth, w + 12, h + depth + 12, r + 6);
     }
     ui_rrect_grad(x, y + lift - depth, w, h, r, st.lip, 1.0, ui_mix(st.lip, UI_INK, 0.35), 1.0);
     ui_rrect_grad(x, y + lift, w, h, r, st.top, 1.0, st.bot, 1.0);
