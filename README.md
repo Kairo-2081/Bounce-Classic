@@ -68,7 +68,7 @@ eight worlds of rings, rubber, water, pumps, thorns and moving spikes.
 </tr>
 </table>
 <p align="center">
-  <a href=".liveniro/demo-tour.mp4"><b>▶ Watch the full walkthrough</b></a> (MP4 · 0:33 · chapters)
+  <a href=".liveniro/demo-tour.mp4"><b>▶ Watch the full walkthrough</b></a> (MP4 · 0:34 · chapters)
   <br><sub>Recorded automatically by <a href="https://github.com/Kairo-2081/LiveNiro">LiveNiro</a> on every push · <a href="https://desktop-k2o54k0.tail3a969c.ts.net/run?repo=Kairo-2081/Bounce-Classic"><b>▶ Run it live</b></a></sub>
 </p>
 <!-- liveniro:end -->
