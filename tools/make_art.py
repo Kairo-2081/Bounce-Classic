@@ -484,22 +484,174 @@ def ring(length_tiles, vertical, done=False):
     return img
 
 
+# ---------------------------------------------------------------------------------------------
+# Shaded metal: thorns and moving spikes are lit per pixel so they read as polished 3D metal.
+# Image coordinates: x right, y down, z toward the viewer.
+# ---------------------------------------------------------------------------------------------
+LIGHT = np.array([-0.42, -0.62, 0.66])
+LIGHT = LIGHT / np.linalg.norm(LIGHT)
+VIEW = np.array([0.0, 0.0, 1.0])
+
+
+def _shade(n, base, spec_power=38, spec_amt=1.0, ambient=0.22):
+    """n: (..., 3) unit normals. Returns RGB floats 0..255."""
+    diff = np.clip((n * LIGHT).sum(-1), 0, 1)
+    h = LIGHT + VIEW
+    h = h / np.linalg.norm(h)
+    spec = np.clip((n * h).sum(-1), 0, 1) ** spec_power
+    # a soft second light from below-right keeps the shadow side from going flat
+    rim = np.clip((n * np.array([0.55, 0.65, 0.5])).sum(-1), 0, 1) ** 3
+    col = np.array(base)[None] * (ambient + (1 - ambient) * diff[..., None])
+    col += 255 * spec_amt * spec[..., None]
+    col += np.array([120, 150, 200])[None] * 0.35 * rim[..., None]
+    return np.clip(col, 0, 255)
+
+
+class Canvas:
+    """Float RGBA canvas at SS times the final size, composited front to back by painter's order."""
+
+    def __init__(self, size):
+        self.n = size * SS
+        self.rgb = np.zeros((self.n, self.n, 3))
+        self.a = np.zeros((self.n, self.n))
+        yy, xx = np.mgrid[0:self.n, 0:self.n]
+        self.x = (xx + 0.5) / SS
+        self.y = (yy + 0.5) / SS
+
+    def paint(self, mask, rgb, alpha=1.0):
+        al = mask.astype(float) * alpha
+        self.rgb = self.rgb * (1 - al[..., None]) + rgb * al[..., None]
+        self.a = self.a * (1 - al) + al
+
+    def image(self):
+        out = np.dstack([self.rgb, self.a * 255]).astype(np.uint8)
+        img = Image.fromarray(out, 'RGBA')
+        return img.resize((self.n // SS, self.n // SS), Image.LANCZOS)
+
+
+def cone(cv, bx, by, tx, ty, hw, base, spec=1.0):
+    """A metal cone from a base centre (bx,by) of half-width hw to a tip (tx,ty)."""
+    ax, ay = tx - bx, ty - by
+    L = math.hypot(ax, ay)
+    ux, uy = ax / L, ay / L            # along the cone
+    px, py = -uy, ux                   # across it
+    dx, dy = cv.x - bx, cv.y - by
+    t = (dx * ux + dy * uy) / L        # 0 at base, 1 at tip
+    s = (dx * px + dy * py)
+    half = hw * (1 - t)
+    inside = (t >= 0) & (t <= 1) & (np.abs(s) <= half)
+    sn = np.where(half > 1e-6, s / np.maximum(half, 1e-6), 0)
+    sn = np.clip(sn, -1, 1)
+    nz = np.sqrt(np.clip(1 - sn ** 2, 0, 1))
+    slope = hw / L                     # cones lean their normals toward the tip
+    n = np.dstack([px * sn + ux * slope * nz, py * sn + uy * slope * nz, nz])
+    n = n / np.linalg.norm(n, axis=-1, keepdims=True)
+    col = _shade(n, base, spec_power=46, spec_amt=spec)
+    # darker toward the base (contact shadow) and a bright edge line down the ridge
+    col *= (0.72 + 0.28 * np.clip(t, 0, 1) ** 0.5)[..., None]
+    cv.paint(inside, col)
+
+
+def sphere(cv, cx, cy, r, base, spec=0.9, power=30):
+    dx, dy = (cv.x - cx) / r, (cv.y - cy) / r
+    d2 = dx * dx + dy * dy
+    inside = d2 <= 1
+    nz = np.sqrt(np.clip(1 - d2, 0, 1))
+    n = np.dstack([dx, dy, nz])
+    col = _shade(n, base, spec_power=power, spec_amt=spec, ambient=0.18)
+    cv.paint(inside, col)
+    return inside, d2
+
+
+def soft_disc(cv, cx, cy, r, rgb, alpha, falloff=2.0):
+    d = np.hypot(cv.x - cx, cv.y - cy) / r
+    al = np.clip(1 - d, 0, 1) ** falloff * alpha
+    cv.rgb = cv.rgb * (1 - al[..., None]) + np.array(rgb)[None, None] * al[..., None]
+    cv.a = cv.a * (1 - al) + al
+
+
+STEEL = (176, 186, 210)
+GUNMETAL = (70, 76, 96)
+
+
 def thorn(direction):
-    S = SS
     s = TS
-    img = big(s, s)
-    d = ImageDraw.Draw(img)
-    # a cluster of three metal spikes on a base plate, pointing up; rotated for other directions
-    base_y = s * S
-    d.rounded_rectangle([12 * S, (s - 8) * S, (s - 12) * S, base_y], radius=3 * S, fill=(70, 74, 90, 255))
-    for k, (cx, h) in enumerate([(s / 2 - 9, 30), (s / 2, 46), (s / 2 + 9, 30)]):
-        top = (s - 8 - h)
-        d.polygon([((cx - 6) * S, (s - 6) * S), (cx * S, top * S), ((cx + 6) * S, (s - 6) * S)], fill=(176, 184, 206, 255))
-        d.polygon([(cx * S, top * S), ((cx + 6) * S, (s - 6) * S), ((cx + 1) * S, (s - 6) * S)], fill=(106, 112, 136, 255))
-        d.line([(cx - 1) * S, (top + 6) * S, (cx - 3) * S, (s - 10) * S], fill=(240, 244, 255, 255), width=S)
-    img = shrink(img, s, s)
-    rot = {'up': 0, 'left': 90, 'down': 180, 'right': 270}[direction]
-    return img.rotate(rot)
+    cv = Canvas(s)
+    # geometry in the "up" frame, then turned to face its direction (the light stays put)
+    rot = {'up': 0, 'right': 90, 'down': 180, 'left': 270}[direction]
+    a = math.radians(rot)
+
+    def tr(x, y):
+        x -= s / 2; y -= s / 2
+        return (s / 2 + x * math.cos(a) - y * math.sin(a), s / 2 + x * math.sin(a) + y * math.cos(a))
+
+    # soft contact shadow on the surface it stands on
+    bx, by = tr(s / 2, s - 3)
+    soft_disc(cv, bx, by, s * 0.42, (0, 0, 0), 0.35, 1.5)
+    # back spikes first, then the tall centre one
+    for (x, h, w) in [(s / 2 - 12, 32, 8.5), (s / 2 + 12, 32, 8.5), (s / 2, 48, 10.5)]:
+        bx, by = tr(x, s - 7)
+        tx, ty = tr(x + (x - s / 2) * 0.12, s - 7 - h)
+        cone(cv, bx, by, tx, ty, w, STEEL)
+    # base plate: a rounded metal bar
+    x0, x1 = 5, s - 5
+    y0, y1 = s - 9, s - 1
+    # normals across the bar's thickness
+    # build the bar in the up frame using inverse transform of pixel coords
+    ux = cv.x - s / 2; uy = cv.y - s / 2
+    ix = s / 2 + ux * math.cos(-a) - uy * math.sin(-a)
+    iy = s / 2 + ux * math.sin(-a) + uy * math.cos(-a)
+    inbar = (ix >= x0) & (ix <= x1) & (iy >= y0) & (iy <= y1)
+    # rounded ends
+    inbar &= ~(((ix < x0 + 4) & (np.hypot(ix - (x0 + 4), iy - (y0 + y1) / 2) > 4)) | ((ix > x1 - 4) & (np.hypot(ix - (x1 - 4), iy - (y0 + y1) / 2) > 4)))
+    v = np.clip((iy - (y0 + y1) / 2) / ((y1 - y0) / 2), -1, 1)
+    upn = np.dstack([np.zeros_like(v), v, np.sqrt(np.clip(1 - v ** 2, 0, 1))])
+    # turn the bar's normals with the thorn
+    nx = upn[..., 0] * math.cos(a) - upn[..., 1] * math.sin(a)
+    ny = upn[..., 0] * math.sin(a) + upn[..., 1] * math.cos(a)
+    n = np.dstack([nx, ny, upn[..., 2]])
+    cv.paint(inbar, _shade(n, GUNMETAL, spec_power=24, spec_amt=0.7))
+    # two rivets
+    for rx in (x0 + 7, x1 - 7):
+        cx, cy = tr(rx, (y0 + y1) / 2)
+        sphere(cv, cx, cy, 1.9, (200, 205, 220), spec=0.8)
+    return cv.image()
+
+
+def spike_ring(size):
+    """The spinning part of a moving spike: twelve chrome spikes around a dark wheel."""
+    cv = Canvas(size)
+    c = size / 2
+    R = size / 2 * 0.97
+    r0 = size / 2 * 0.40
+    n = 12
+    for k in range(n):
+        ang = 2 * math.pi * k / n
+        bx, by = c + math.cos(ang) * r0 * 0.8, c + math.sin(ang) * r0 * 0.8
+        tx, ty = c + math.cos(ang) * R, c + math.sin(ang) * R
+        # lit evenly along its ridge so it looks right at any angle
+        cone(cv, bx, by, tx, ty, size * 0.085, STEEL, spec=0.55)
+    # the wheel under the core
+    sphere(cv, c, c, r0 * 1.04, (52, 56, 72), spec=0.2, power=12)
+    # notches so the turning reads
+    for k in range(n):
+        ang = 2 * math.pi * (k + 0.5) / n
+        x, y = c + math.cos(ang) * r0 * 0.86, c + math.sin(ang) * r0 * 0.86
+        sphere(cv, x, y, size * 0.022, (150, 156, 176), spec=0.3)
+    return cv.image()
+
+
+def spike_core(size):
+    """The fixed centre of a moving spike: a glossy dark dome with a glowing red eye."""
+    cv = Canvas(size)
+    c = size / 2
+    r = size / 2 * 0.33
+    soft_disc(cv, c, c, r * 1.7, (255, 40, 60), 0.35, 2.0)
+    sphere(cv, c, c, r, (64, 68, 88), spec=0.9, power=36)
+    inside, d2 = sphere(cv, c, c, r * 0.48, (235, 40, 56), spec=1.0, power=50)
+    # glow inside the eye
+    soft_disc(cv, c, c + r * 0.12, r * 0.45, (255, 150, 140), 0.55, 1.4)
+    return cv.image()
 
 
 def pump(direction):
@@ -592,31 +744,6 @@ def power(kind):
     return shrink(img, s, s)
 
 
-def spike_star(size):
-    S = SS
-    img = big(size, size)
-    d = ImageDraw.Draw(img)
-    c = size / 2 * S
-    R = size / 2 * S * 0.98
-    r = R * 0.48
-    pts = []
-    n = 10
-    for k in range(n * 2):
-        a = math.pi * k / n
-        rr = R if k % 2 == 0 else r
-        pts.append((c + math.cos(a) * rr, c + math.sin(a) * rr))
-    d.polygon(pts, fill=(60, 64, 86, 255))
-    pts2 = []
-    for k in range(n * 2):
-        a = math.pi * k / n
-        rr = (R - 3 * S) if k % 2 == 0 else (r - 2 * S)
-        pts2.append((c + math.cos(a) * rr, c + math.sin(a) * rr))
-    d.polygon(pts2, fill=(170, 176, 204, 255))
-    d.ellipse([c - r * 0.8, c - r * 0.8, c + r * 0.8, c + r * 0.8], fill=(230, 60, 80, 255))
-    d.ellipse([c - r * 0.45, c - r * 0.6, c - r * 0.05, c - r * 0.2], fill=(255, 200, 200, 255))
-    return shrink(img, size, size)
-
-
 def icon(kind, size=40):
     S = SS
     img = big(size, size)
@@ -688,7 +815,9 @@ def main():
     save(power('gravity'), 'power_gravity.png')
     save(power('jump'), 'power_jump.png')
     for n in (1, 2):
-        save(spike_star(int(n * TS * 0.98)), f'spike_{n}.png')
+        size = int(n * TS * 0.98)
+        save(spike_ring(size), f'spike_{n}.png')
+        save(spike_core(size), f'spike_{n}_core.png')
     for k in ('heart', 'ring', 'star', 'lock'):
         save(icon(k), f'icon_{k}.png')
     print('done')
