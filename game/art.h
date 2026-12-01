@@ -24,7 +24,7 @@ struct Art {
     Image rubber, rslope[4], exitClosed, exitOpen;
     Image ball[2], shine[2], mark[2];
     Image ringV[2][2], ringH[2][2];      // [big][done]
-    Image thorn[4], pump[4], deflator, check, checkOn, life, powGrav, powJump, spike[2];
+    Image thorn[4], pump[4], deflator, check, checkOn, life, powGrav, powJump, spike[2], spikeCore[2];
     Image iconHeart, iconRing, iconStar, iconLock;
     int loaded;
 } art;
@@ -75,6 +75,7 @@ void art_load()
     art_img(art.life, "life");
     art_img(art.powGrav, "power_gravity"); art_img(art.powJump, "power_jump");
     art_img(art.spike[0], "spike_1"); art_img(art.spike[1], "spike_2");
+    art_img(art.spikeCore[0], "spike_1_core"); art_img(art.spikeCore[1], "spike_2_core");
     art_img(art.iconHeart, "icon_heart"); art_img(art.iconRing, "icon_ring");
     art_img(art.iconStar, "icon_star"); art_img(art.iconLock, "icon_lock");
     for (int w = 0; w < WORLD_COUNT; w++) art_load_world(w);
@@ -294,10 +295,12 @@ void draw_objects(const World &w, const Camera &c)
     for (const Spike &s : w.L.spikes) {
         double cx = scr_x(c, s.x), cy = scr_y(c, s.y);
         if (cx < -120 || cx > SCREEN_W + 120 || cy < -120 || cy > SCREEN_H + 120) continue;
-        Image &img = s.r > 0.6 ? art.spike[1] : art.spike[0];
+        int k = s.r > 0.6 ? 1 : 0;
+        // the spikes spin; the core with its shine stays still so the light looks right
         iRotate(cx, cy, w.time * 120);
-        art_center(img, cx, cy);
+        art_center(art.spike[k], cx, cy);
         iUnRotate();
+        art_center(art.spikeCore[k], cx, cy);
     }
 }
 

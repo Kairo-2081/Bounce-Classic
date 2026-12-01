@@ -215,54 +215,59 @@ void update(double dt)
 /* ---- Drawing: in-game bar ------------------------------------------------------------------- */
 void draw_hud()
 {
-    ui_glass(16, 646, 1248, 62, 20, 0.62);
+    ui_glass(16, 640, 1248, 68, 22, 0.66);
     char buf[64];
     snprintf(buf, sizeof buf, "LEVEL %d", curLevel);
-    ui_text(36, 666, buf, 30, UI_WHITE);
-    ui_text(36 + iTextWidth(buf, UI_FONT, 30) + 14, 668, WORLD_NAMES[world_of(curLevel)], 22, UI_MUTED, 1.0, UI_FONT_THIN);
+    ui_text_shadow(38, 662, buf, 30, UI_WHITE);
+    ui_text(38 + iTextWidth(buf, UI_FONT, 30) + 14, 664, WORLD_NAMES[world_of(curLevel)], 22, UI_MUTED, 1.0, UI_FONT_THIN);
 
     // rings
-    double x = 420;
-    iShowLoadedImage((int)x, 657, &art.iconRing);
+    ui_chip(410, 651, 150, 46);
+    iShowLoadedImage(418, 654, &art.iconRing);
     snprintf(buf, sizeof buf, "%d / %d", world.ringsGot, world.L.rings);
-    ui_text(x + 44, 664, buf, 30, world.ringsGot >= world.L.rings ? UI_TEAL : UI_WHITE);
+    ui_text_shadow(462, 661, buf, 28, world.ringsGot >= world.L.rings ? UI_TEAL : UI_WHITE);
     // balls left
-    x = 590;
-    iShowLoadedImage((int)x, 657, &art.iconHeart);
+    ui_chip(574, 651, 118, 46);
+    iShowLoadedImage(582, 654, &art.iconHeart);
     snprintf(buf, sizeof buf, "x %d", world.lives);
-    ui_text(x + 44, 664, buf, 30, world.lives <= 1 ? UI_PINK : UI_WHITE);
+    ui_text_shadow(628, 661, buf, 28, world.lives <= 1 ? UI_PINK : UI_WHITE);
     // power-ups
-    x = 730;
+    double x = 712;
     if (world.highJumpT > 0) {
         ui_text(x, 678, "HIGH JUMP", 16, UI_TEAL);
-        ui_bar(x, 662, 110, 10, world.highJumpT / PH_POWER_T, UI_TEAL);
+        ui_bar(x, 660, 110, 12, world.highJumpT / PH_POWER_T, UI_TEAL);
         x += 130;
     }
     if (world.lowGravT > 0) {
         ui_text(x, 678, "FLOAT", 16, UI_YELLOW);
-        ui_bar(x, 662, 110, 10, world.lowGravT / PH_POWER_T, UI_YELLOW);
+        ui_bar(x, 660, 110, 12, world.lowGravT / PH_POWER_T, UI_YELLOW);
     }
+    // score
     snprintf(buf, sizeof buf, "%d", world.score);
-    ui_text_right(1110, 662, buf, 36, UI_WHITE);
-    ui_text_right(1110, 698 - 4, "", 10, UI_WHITE);
+    int sw = iTextWidth(buf, UI_FONT, 32);
+    ui_chip(1108 - sw - 26, 651, sw + 34, 46);
+    ui_text_shadow(1108 - sw - 9, 659, buf, 32, UI_YELLOW);
     // sound and pause
-    ui_round_button(1155, 677, 22, UI_NAVY_2);
-    ui_speaker(1155, 677, gdata.sound, UI_WHITE);
-    ui_round_button(1222, 677, 22, UI_PINK);
-    ui_pause_glyph(1222, 677, UI_WHITE);
+    ui_round_button(1160, 676, 23, UI_NAVY_2);
+    ui_speaker(1160, 676, gdata.sound, UI_WHITE);
+    ui_round_button(1226, 676, 23, UI_PINK);
+    ui_pause_glyph(1226, 676, UI_WHITE);
 
     if (world.ringsGot >= world.L.rings && world.L.rings > 0 && world.state == ST_PLAY) {
         double p = 0.5 + 0.5 * sin(uiTime * 5);
-        ui_pill_center(640, 596, "The exit is open!", 24, UI_TEAL, UI_NAVY, 0.6 + 0.3 * p);
+        ui_pill_center(640, 590, "The exit is open!", 24, UI_TEAL, UI_NAVY, 0.7 + 0.25 * p);
     }
 }
 
 /* ---- Drawing: touch controls ------------------------------------------------------------------ */
 void draw_touch_button(int which, double x, double y, double r, int active)
 {
-    if (active) ui_color(UI_YELLOW, 0.92);
-    else ui_color(UI_INK, 0.5);
-    iFilledCircle(x, y, r);
+    UiColor face = active ? UI_YELLOW : UI_NAVY_2;
+    ui_disc(x, y - 6, r + 8, UI_INK, 0.35, UI_INK, 0.0);
+    ui_disc(x, y - 4, r, ui_mix(face, UI_INK, 0.55), active ? 1 : 0.85, ui_mix(face, UI_INK, 0.55), active ? 1 : 0.85);
+    ui_disc(x, y, r, ui_mix(face, UI_WHITE, 0.3), active ? 1 : 0.82, ui_mix(face, UI_INK, 0.25), active ? 1 : 0.82, -r * 0.2, r * 0.3);
+    ui_color(UI_WHITE, 0.22);
+    iFilledEllipse(x, y + r * 0.45, r * 0.6, r * 0.3, 30);
     if (active) ui_color(UI_NAVY); else ui_color(UI_WHITE, 0.95);
     double a = r * 0.42;
     if (which == 0) { double px[] = {x - a, x + a * 0.7, x + a * 0.7}, py[] = {y, y + a, y - a}; iFilledPolygon(px, py, 3); }
@@ -305,8 +310,8 @@ void draw_dim(double a = 0.45) { ui_color(UI_INK, a); iFilledRectangle(0, 0, SCR
 void draw_pause()
 {
     draw_dim();
-    ui_glass(440, 150, 400, 430, 30, 0.9);
-    ui_text_center(640, 500, "Paused", 60, UI_WHITE);
+    ui_card(440, 150, 400, 430, 0.96);
+    ui_title_center(640, 500, "Paused", 60);
     ui_button(490, 400, BTN_W, BTN_H, "Resume", UI_PRIMARY);
     ui_button(490, 300, BTN_W, BTN_H, "Restart level", UI_SECONDARY, 34);
     ui_button(490, 200, BTN_W, BTN_H, "Main menu", UI_GHOST, 34);
@@ -315,14 +320,14 @@ void draw_pause()
 void draw_clear()
 {
     draw_dim(0.35);
-    ui_glass(390, 130, 500, 470, 30, 0.9);
+    ui_card(390, 130, 500, 470, 0.96);
     for (int i = 0; i < 3; i++) {
         double s = 1 + 0.12 * sin(uiTime * 4 + i);
         iShowLoadedImage2((int)(560 + i * 60 - 20 * s), (int)(515 - 20 * s), &art.iconStar, (int)(40 * s), (int)(40 * s));
     }
     char buf[64];
     snprintf(buf, sizeof buf, "Level %d clear!", curLevel);
-    ui_text_center(640, 452, buf, 54, UI_WHITE);
+    ui_title_center(640, 452, buf, 54);
     snprintf(buf, sizeof buf, "+%d points", world.score - levelStartScore);
     ui_text_center(640, 405, buf, 30, UI_YELLOW);
     snprintf(buf, sizeof buf, "Score %d   ·   %d balls left", world.score, world.lives);
@@ -338,8 +343,8 @@ void draw_clear()
 void draw_over()
 {
     draw_dim(0.5);
-    ui_glass(390, 130, 500, 470, 30, 0.92);
-    ui_text_center(640, 490, "Out of balls", 56, UI_PINK);
+    ui_card(390, 130, 500, 470, 0.96);
+    ui_title_center(640, 490, "Out of balls", 56, UI_PINK);
     char buf[64];
     snprintf(buf, sizeof buf, "Final score %d", world.score);
     ui_text_center(640, 440, buf, 32, UI_WHITE);
@@ -352,8 +357,8 @@ void draw_over()
 void draw_touch_tutorial()
 {
     draw_dim(0.4);
-    ui_glass(250, 170, 780, 430, 30, 0.95);
-    ui_text_center(640, 535, "Phone controls", 52, UI_WHITE);
+    ui_card(250, 170, 780, 430, 0.97);
+    ui_title_center(640, 535, "Phone controls", 52);
     draw_touch_rows(310, 470);
     ui_text_center(640, 200, "Tap anywhere to play", 30, UI_YELLOW);
 }
@@ -432,36 +437,32 @@ void draw_levels()
 {
     draw_backdrop(levelPage, uiTime * 30, 0, uiTime);
     draw_dim(0.35);
-    ui_text(96, 616, "Choose a level", 60, UI_WHITE);
+    ui_title(96, 616, "Choose a level", 60);
     char buf[64];
     snprintf(buf, sizeof buf, "%d of %d unlocked", gdata.unlocked, LEVEL_COUNT);
     ui_text_right(1184, 630, buf, 26, UI_YELLOW);
     for (int w = 0; w < WORLD_COUNT; w++) {
         double x = TAB_X0 + w * (TAB_W + 8);
         int open = w * 10 + 1 <= gdata.unlocked;
-        int hot = ui_hover(x, TAB_Y, TAB_W, TAB_H);
-        ui_color(w == levelPage ? UI_PINK : (hot ? UI_NAVY_2 : UI_NAVY), w == levelPage ? 1.0 : 0.8);
-        ui_rrect(x, TAB_Y, TAB_W, TAB_H, 14);
+        int hot = ui_hover(x, TAB_Y, TAB_W, TAB_H) && w != levelPage;
+        double lift = ui_box(x, TAB_Y, TAB_W, TAB_H, 16, w == levelPage ? UI_PRIMARY : (open ? UI_GHOST : UI_LOCKED), hot, 4);
         snprintf(buf, sizeof buf, "World %d", w + 1);
-        ui_text_center(x + TAB_W / 2, TAB_Y + 16, buf, 22, open ? UI_WHITE : UI_MUTED);
+        ui_text_center(x + TAB_W / 2, TAB_Y + 16 + lift, buf, 22, open ? UI_WHITE : UI_MUTED);
     }
-    ui_text(96, 462, WORLD_NAMES[levelPage], 30, UI_WHITE);
+    ui_title(96, 462, WORLD_NAMES[levelPage], 30);
     for (int i = 0; i < 10; i++) {
         int lv = levelPage * 10 + i + 1, x, y;
         level_cell(i, &x, &y);
         int open = lv <= gdata.unlocked;
         int hot = open && ui_hover(x, y, LV_W, LV_H);
-        ui_color(UI_INK, 0.35);
-        ui_rrect(x, y - 6, LV_W, LV_H, 22);
-        ui_color(open ? (hot ? UI_YELLOW : UI_WHITE) : UI_NAVY_2, open ? 1.0 : 0.85);
-        ui_rrect(x, y + (hot ? 4 : 0), LV_W, LV_H, 22);
+        ui_box(x, y, LV_W, LV_H, 24, open ? UI_SECONDARY : UI_LOCKED, hot, 8);
         snprintf(buf, sizeof buf, "%d", lv);
         if (open) {
-            ui_text_center(x + LV_W / 2, y + 58 + (hot ? 4 : 0), buf, 56, UI_NAVY);
+            ui_text_center(x + LV_W / 2, y + 58 + (hot ? 3 : 0), buf, 56, UI_NAVY);
             if (gdata.best[lv]) {
-                iShowLoadedImage2(x + 14, y + 14 + (hot ? 4 : 0), &art.iconStar, 26, 26);
+                iShowLoadedImage2(x + 14, y + 14 + (hot ? 3 : 0), &art.iconStar, 26, 26);
                 snprintf(buf, sizeof buf, "%d", gdata.best[lv]);
-                ui_text(x + 46, y + 16 + (hot ? 4 : 0), buf, 20, UI_NAVY);
+                ui_text(x + 46, y + 16 + (hot ? 3 : 0), buf, 20, UI_NAVY);
             } else if (lv <= 11) {
                 ui_text_center(x + LV_W / 2, y + 18, "Original", 18, UI_MUTED);
             }
@@ -476,7 +477,7 @@ void draw_levels()
 void draw_board()
 {
     draw_menu_backdrop();
-    ui_text(96, 616, "Leaderboard", 60, UI_WHITE);
+    ui_title(96, 616, "Leaderboard", 60);
     ui_glass(96, 70, 1088, 520, 26, 0.85);
     if (gdata.boardCount == 0) {
         ui_text_center(640, 330, "No scores yet. Finish a game to set the first one!", 32, UI_MUTED, 1.0, UI_FONT_THIN);
@@ -511,7 +512,7 @@ void help_row(Image &img, double x, double y, const char *title, const char *tex
 void draw_help()
 {
     draw_menu_backdrop();
-    ui_text(96, 630, "How to play", 56, UI_WHITE);
+    ui_title(96, 630, "How to play", 56);
     ui_glass(70, 80, 1140, 520, 26, 0.86);
     ui_text(110, 552, "Roll with Left / Right (or A / D). Jump with Up, W or Space. Hold jump to keep hopping.", 24, UI_WHITE, 1.0, UI_FONT_THIN);
     ui_text(110, 520, "Collect every ring to open the exit, then roll into it. P pauses, R restarts, M mutes.", 24, UI_WHITE, 1.0, UI_FONT_THIN);
@@ -523,6 +524,7 @@ void draw_help()
     help_row(art.deflator, l, y - 4 * s, "Deflator", "Makes you small again");
     help_row(art.thorn[0], r, y, "Thorn", "Pops the ball");
     help_row(art.spike[0], r, y - s, "Moving spike", "Pops the ball, wait for a gap");
+    art_center(art.spikeCore[0], r + 28, y - s + 14);
     help_row(art.rubber, r, y - 2 * s, "Rubber", "Bounces you much higher");
     help_row(art.powJump, r, y - 3 * s, "High jump", "Jump higher for a while");
     help_row(art.powGrav, r, y - 4 * s, "Float", "Lower gravity for a while");
@@ -533,7 +535,7 @@ void draw_help()
 void draw_phone()
 {
     draw_menu_backdrop();
-    ui_text(96, 616, "Phone controls", 60, UI_WHITE);
+    ui_title(96, 616, "Phone controls", 60);
     ui_glass(80, 110, 1120, 470, 26, 0.86);
     ui_text(120, 520, "Playing on a phone or tablet? Tap the screen during a level and these buttons appear:", 26, UI_WHITE, 1.0, UI_FONT_THIN);
     draw_touch_rows(140, 440);
@@ -544,7 +546,7 @@ void draw_phone()
 void draw_scores()
 {
     draw_menu_backdrop();
-    ui_text(96, 616, "My scores", 60, UI_WHITE);
+    ui_title(96, 616, "My scores", 60);
     ui_text_right(1184, 630, "since this window opened", 24, UI_MUTED, 1.0, UI_FONT_THIN);
     ui_glass(96, 90, 1088, 500, 26, 0.85);
     if (sessionCount == 0) {
@@ -623,12 +625,13 @@ void name_type(int key)
 void draw_name()
 {
     draw_menu_backdrop();
-    ui_text_center(640, 640, "New high score!", 54, UI_YELLOW);
+    ui_title_center(640, 640, "New high score!", 54, UI_YELLOW);
     char sc[40];
     snprintf(sc, sizeof sc, "%d points  ·  level %d", pendingScore, pendingLevel);
     ui_text_center(640, 596, sc, 30, UI_WHITE);
-    ui_color(UI_WHITE);
-    ui_rrect(240, 300, 800, 110, 24);
+    ui_shadow(240, 300, 800, 110, 24, 16, 0.4, -6);
+    ui_rrect_grad(240, 300, 800, 110, 24, {232, 238, 252}, 1, UI_WHITE, 1);
+    ui_rim(240.5, 300.5, 799, 109, 24, UI_PINK, 0.8, 2.5);
     ui_text(280, 330, name_index ? player_name : "Your name", 64, name_index ? UI_NAVY : UI_MUTED);
     if ((glutGet(GLUT_ELAPSED_TIME) / 500) % 2) {
         ui_color(UI_PINK);
@@ -640,8 +643,8 @@ void draw_name()
             int x, y, w, k = name_key_rect(r, i, &x, &y, &w);
             if (!k) continue;
             int hot = ui_hover(x, y, w, KEY_H);
-            ui_color(k == '\r' ? UI_PINK : k == '\b' ? UI_NAVY_2 : hot ? UI_YELLOW : UI_WHITE);
-            ui_rrect(x, y, w, KEY_H, 10);
+            double lift = ui_box(x, y, w, KEY_H, 12, k == '\r' ? UI_PRIMARY : k == '\b' ? UI_GHOST : UI_SECONDARY, hot, 4);
+            y += (int)lift;
             UiColor ink = (k == '\r' || k == '\b') ? UI_WHITE : UI_NAVY;
             const char *label = k == '\b' ? "DEL" : k == ' ' ? "SPACE" : k == '\r' ? "DONE" : NULL;
             char one[2] = {(char)k, 0};
@@ -658,7 +661,7 @@ void draw_done()
         double a = uiTime * 0.8 + i * 0.9;
         iShowLoadedImage((int)(640 + cos(a) * 380 - 20), (int)(380 + sin(a * 1.3) * 160 - 20), &art.iconStar);
     }
-    ui_text_center(640, 470, "You beat all 80 levels!", 64, UI_YELLOW);
+    ui_title_center(640, 470, "You beat all 80 levels!", 64, UI_YELLOW);
     char buf[64];
     snprintf(buf, sizeof buf, "Final score %d", pendingScore);
     ui_text_center(640, 400, buf, 36, UI_WHITE);
@@ -787,8 +790,8 @@ void click_play(int mx, int my)
         return;
     }
     // the bar's buttons
-    if ((mx - 1222) * (mx - 1222) + (my - 677) * (my - 677) < 30 * 30) { overlay = OV_PAUSE; return; }
-    if ((mx - 1155) * (mx - 1155) + (my - 677) * (my - 677) < 30 * 30) { toggle_sound(); return; }
+    if ((mx - 1226) * (mx - 1226) + (my - 676) * (my - 676) < 30 * 30) { overlay = OV_PAUSE; return; }
+    if ((mx - 1160) * (mx - 1160) + (my - 676) * (my - 676) < 30 * 30) { toggle_sound(); return; }
     // touch play: the first tap shows the buttons (and the tutorial once)
     if (!touch_mode) {
         touch_mode = 1;
