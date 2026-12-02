@@ -12,6 +12,7 @@
  *   ui.h            menus, panels and buttons
  */
 #include <dirent.h>
+#include <algorithm>
 #include <ctype.h>
 #include "iGraphics.h"
 #include "iSound.h"
@@ -735,10 +736,38 @@ void draw_cursor(double now)
     ui_cursor(alpha);
 }
 
+/* Benchmark mode: BOUNCE_BENCH=<seconds> prints the frame rate every 2 s on stderr, then the
+   median and lowest sample, and quits. Pair it with BOUNCE_LEVEL and IGRAPHICS_FPS=0 (no cap);
+   scripts/bench.sh runs the standard set. Samples start once a level is on screen. */
+void bench_frame(double now)
+{
+    static double limit = -1, start = 0, t0 = 0;
+    static int frames = 0, n = 0;
+    static double samples[512];
+    if (limit < 0) { const char *b = getenv("BOUNCE_BENCH"); limit = b ? atof(b) : 0; }
+    if (limit <= 0 || screen != SCR_PLAY) return;
+    if (start == 0) { start = t0 = now; return; }
+    frames++;
+    if (now - t0 >= 2000) {
+        double fps = frames * 1000.0 / (now - t0);
+        if (n < 512) samples[n++] = fps;
+        fprintf(stderr, "bench: %.1f fps\n", fps);
+        frames = 0;
+        t0 = now;
+    }
+    if (now - start >= limit * 1000 && n > 0) {
+        std::sort(samples, samples + n);
+        double median = n % 2 ? samples[n / 2] : (samples[n / 2 - 1] + samples[n / 2]) / 2;
+        fprintf(stderr, "bench: level %d, %d samples, median %.1f fps, lowest %.1f fps\n", curLevel, n, median, samples[0]);
+        exit(0);
+    }
+}
+
 /* ---- iDraw ----------------------------------------------------------------------------------- */
 void iDraw()
 {
     double now = glutGet(GLUT_ELAPSED_TIME);
+    bench_frame(now);
     double dt = clockMs ? (now - clockMs) / 1000.0 : 1.0 / 60;
     if (dt > 0.1) dt = 0.1;
     clockMs = now;

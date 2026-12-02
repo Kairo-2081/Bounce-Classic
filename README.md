@@ -22,6 +22,7 @@ eight worlds of rings, rubber, water, pumps, thorns and moving spikes.
 [Worlds](#worlds-and-levels) ·
 [How to play](#how-to-play) ·
 [Controls](#controls) ·
+[Benchmarks](#benchmarks) ·
 [Build and run](#build-and-run)
 
 <!-- liveniro:start -->
@@ -228,6 +229,38 @@ git ignores):
 - Version 1's files (`leaderboard.txt`, `saved.txt` and `saves/names.txt`) are left as they
   were. Version 2 never reads or writes them, so it starts with an empty leaderboard.
 
+## Benchmarks
+
+How fast the game draws, measured with the script in this repository. The frame cap is 60 fps by
+default (`IGRAPHICS_FPS`); with the cap off, the number shows how much headroom there is.
+
+| Level | No cap | Default cap (60) |
+| --- | --- | --- |
+| 1 · Sunrise Meadows | **99.9 fps** median, 98.0 lowest | 62.0 median, 61.8 lowest |
+| 75 | **108.5 fps** median, 102.0 lowest | 62.1 median, 61.1 lowest |
+
+Measured on 2 December 2026 on a 2-thread Intel Xeon at 2.3 GHz with **no GPU**: Mesa's
+software renderer at 1280×720 on a virtual screen. Each number is the median of nine 2-second
+samples from 20 seconds of play. Any real graphics card is faster than this.
+
+### Run it yourself
+
+```bash
+./scripts/bench.sh                      # levels 1 and 75, cap off and on, 20 s each
+LEVELS="1 21 45 75" ./scripts/bench.sh  # other levels
+SECONDS_PER_RUN=30 ./scripts/bench.sh   # longer runs
+```
+
+It builds the game if needed and uses a virtual screen (Xvfb) when there is no display. For a
+single run, start any level with the benchmark switch:
+
+```bash
+BOUNCE_LEVEL=45 IGRAPHICS_FPS=0 BOUNCE_BENCH=20 ./bin/opengl
+```
+
+`BOUNCE_BENCH=<seconds>` prints the frame rate every 2 seconds on stderr, then the median and
+lowest, and quits. It does nothing unless set.
+
 ## Build and run
 
 Run all commands from the repository root. The game loads its levels, images, fonts and sounds by
@@ -286,6 +319,7 @@ python3 tools/make_levels.py 12 80           # rebuilds levels 12..80 (needs /tm
 │   ├── images/v2/        Version 2's pictures, made by tools/make_art.py
 │   └── fonts/, sounds/, images/ui/   Fonts, sounds and the logo
 ├── tools/                make_art.py, make_levels.py, levelcheck.cpp
+├── scripts/bench.sh      Frame-rate benchmark (see Benchmarks)
 ├── iGraphics.h, iSound.h, iFont.h   iGraphics library headers
 ├── build.sh, runner.sh   Linux build and run scripts
 ├── build.bat, runner.bat, release.bat   Windows scripts
