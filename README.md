@@ -23,6 +23,7 @@ eight worlds of rings, rubber, water, pumps, thorns and moving spikes.
 [How to play](#how-to-play) ·
 [Controls](#controls) ·
 [Benchmarks](#benchmarks) ·
+[Targets](#target-benchmarks) ·
 [Build and run](#build-and-run)
 
 <!-- liveniro:start -->
@@ -260,6 +261,21 @@ BOUNCE_LEVEL=45 IGRAPHICS_FPS=0 BOUNCE_BENCH=20 ./bin/opengl
 
 `BOUNCE_BENCH=<seconds>` prints the frame rate every 2 seconds on stderr, then the median and
 lowest, and quits. It does nothing unless set.
+
+## Target benchmarks
+
+Where the numbers should go next, and how. Every row is measured with the same tools as
+[Benchmarks](#benchmarks), on the same kind of machine (2-thread Xeon, no GPU), so progress is comparable.
+
+| Metric | Now | Target | How to get there |
+| --- | --- | --- | --- |
+| Frame rate, level 1, no cap | 99.9 fps | **150 fps** | Each tile is drawn with its own `iShowLoadedImage` call, which binds its texture and draws one quad, and each tile's shadow is a separate rectangle (`game/art.h`). Draw all tiles that share a texture in one `glBindTexture` + `glBegin(GL_QUADS)` batch, and the shadows in one batch. Skip the full-screen sky blit where the far parallax layer already covers it. On a software renderer, every full-screen layer costs a lot of fill time. |
+| Frame rate, phone view (half size), no cap | 203 fps | **300 fps** | The same batching. Measure with `IGRAPHICS_SCALE=0.5 BOUNCE_LEVEL=1 IGRAPHICS_FPS=0 BOUNCE_BENCH=20 ./bin/opengl`. |
+| Time from start to the menu | 1.3 s, 1.1 s of it loading all 8 worlds' pictures | **under 0.5 s** | `art_load` loads every world up front. Load the menu art and world 1 at start, and each other world (`art_load_world`) the first time a level in it opens, or in the background while the menu is showing. |
+| Lowest 2-second sample, every level | 98 fps on level 1 | **never under 90 fps on any of the 80 levels** | Run `LEVELS="$(seq -s ' ' 1 80)" ./scripts/bench.sh` once to find the slowest level, then profile that level first. |
+
+`scripts/bench.sh` prints all of these except the start-up time. Adding a start-up line to
+`BOUNCE_BENCH` output is the first step for that row.
 
 ## Build and run
 
